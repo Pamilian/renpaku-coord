@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>連泊コーデ</title>
+<meta name="claude:search" content="旅行の連泊用に、手持ちの服から日ごとのコーデと持ち物リストを作るスマホ向けツール。服を写真とタグで登録し、旅行先の週間天気や泊数・予定を入れると、荷物の重さとおしゃれさのバランスで着回しを提案する。黄色いスーツケースに詰める服と合計重量が並ぶ。クローゼット管理、パッキングリスト、ワードローブアプリ。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191813);--ink:light-dark(#1c1b18,#f5f1e4);--sub:light-dark(#615d52,#b9b29d);--line:light-dark(#e2dfd5,#3a372d);--soft:light-dark(#f6f4ec,#24221b);--case:light-dark(#ffc91f,#8a6500);--shell:light-dark(#e9ae00,#b98a0c);--red:light-dark(#c8321f,#ff8d78);--btn:light-dark(#1c1b18,#f5f1e4);--btnt:light-dark(#fff,#191813)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+main{flex:1;overflow-y:auto;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:32px;line-height:1.1;font-weight:900}h2{font-size:21px;font-weight:900;line-height:1.3}
+.in{max-width:760px;margin:auto;padding:20px 16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:700}
+button.pri{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+button.txt{border:0;background:none;text-decoration:underline;text-underline-offset:3px;padding:8px 4px}
+button.del{color:var(--red)}
+:focus-visible{outline:3px solid light-dark(#2468d8,#8ab8ff);outline-offset:2px}
+input,select{width:100%;min-height:44px;border:1px solid light-dark(#8f8a7c,#777160);border-radius:8px;padding:8px 10px;background:var(--bg);font-size:16px}
+input[type=range]{padding:0;border:0;accent-color:var(--ink);background:none}
+input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:var(--ink);flex:none;margin:0}
+nav{display:flex;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{flex:1;border:0;border-radius:0;min-height:56px;background:none;color:var(--sub);border-top:4px solid transparent}
+nav button[aria-current=page]{color:var(--ink);border-top-color:var(--shell)}
+.hero{background:var(--case)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+.case{margin-top:26px;position:relative;background:var(--shell);border-radius:22px;padding:12px;box-shadow:0 6px 0 light-dark(#b98500,#5c4300)}
+.case::before{content:"";position:absolute;left:50%;top:-20px;width:104px;height:22px;margin-left:-52px;border:7px solid var(--ink);border-bottom:0;border-radius:12px 12px 0 0}
+.lining{background:#fffaf0;border-radius:13px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:8px;min-height:88px;color:#1c1b18}
+.lining p{grid-column:1/-1;align-self:center;text-align:center}
+.pic{display:block;aspect-ratio:1;background:#efede5;border-radius:10px;overflow:hidden;width:100%}
+.pic img,.pic svg{width:100%;height:100%;object-fit:cover;display:block}
+.kg{font-size:46px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}.kg small{font-size:20px}
+.bar{height:10px;border-radius:5px;background:light-dark(#fff8,#0006);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
+.over{font-weight:900;text-decoration:underline;text-decoration-thickness:3px}
+.day{padding:18px 0;border-bottom:1px solid var(--line)}
+.fitg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.slot{padding:0;border:0;background:none;text-align:left;font-weight:500;font-size:13px;line-height:1.35;display:block;align-self:start}
+.slot span.n{display:block;margin-top:5px;overflow-wrap:anywhere}
+.slot b{font-size:13px}.lock .pic{outline:3px solid var(--ink);outline-offset:-3px}
+.none{display:grid;place-items:center;border:2px dashed var(--line);background:none}
+.sub{color:var(--sub);font-size:14px}
+.warn{background:light-dark(#fde9e4,#43211a);border-radius:10px;padding:12px 14px;margin-top:16px}.warn ul{margin:0;padding-left:1.2em}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.scroll{overflow-x:auto;flex-wrap:nowrap;padding:4px}.scroll>*{flex:none}
+.chip{position:relative;display:inline-flex}.chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;cursor:pointer}
+.chip span{min-height:44px;display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border:1px solid light-dark(#8f8a7c,#777160);border-radius:22px;font-size:15px}
+.chip input:checked+span{background:var(--btn);color:var(--btnt);border-color:var(--btn);font-weight:700}
+.chip input:focus-visible+span{outline:3px solid light-dark(#2468d8,#8ab8ff);outline-offset:2px}
+.dot{width:18px;height:18px;border-radius:50%;border:1px solid #8888;flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 10px;margin-top:16px}
+.off .pic{opacity:.4}
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(600px,100%);max-width:100%;max-height:92%;margin:auto auto 0;border-radius:18px 18px 0 0;overflow-y:auto}
+dialog::backdrop{background:#0009}dialog .in{padding-bottom:0}
+.foot{position:sticky;bottom:0;background:var(--bg);padding:12px 0 16px;margin-top:16px;border-top:1px solid var(--line);display:flex;gap:10px;z-index:2}.foot .pri{flex:1}
+fieldset{border:0;padding:0;margin:18px 0 0}legend,label.f{font-weight:700;padding:0;margin-bottom:6px;display:block}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mt{margin-top:18px}
+.dr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.dr>b{grid-column:1/-1}
+.dr label{font-size:14px}.ck{display:flex;gap:10px;align-items:center;min-height:44px}
+.pk{display:flex;gap:10px;align-items:center;min-height:52px;border-bottom:1px solid var(--line)}.pk label{flex:1;display:flex;gap:12px;align-items:center;min-height:44px}
+.pk .pic{width:40px;flex:none;border-radius:6px}.pk input[type=number]{width:84px;text-align:right}.done label>span:last-child{text-decoration:line-through;color:var(--sub)}
+#toast{position:fixed;left:16px;right:16px;bottom:76px;margin:auto;max-width:480px;background:var(--btn);color:var(--btnt);border-radius:12px;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;min-height:48px;z-index:9}
+#toast[hidden]{display:none}#toast button{background:none;border:0;color:inherit;text-decoration:underline}
+@media(min-width:620px){dialog{margin:auto;border-radius:18px}.lining{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}}
+</style></head><body>
+<main id="view"><div class="in"><h1>連泊コーデ</h1><p>読み込んでいます</p></div></main>
+<nav aria-label="画面"><button data-tab="trip">旅行</button><button data-tab="closet">クローゼット</button><button data-tab="pack">持ち物</button></nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" hidden><span></span><button data-do="undo">元に戻す</button></div>
+<input id="photos" type="file" accept="image/*" multiple hidden><input id="restore" type="file" accept=".json,application/json" hidden>
+<script src="engine.js"></script>
+<script>
+{
+const E=window.Engine,$=s=>document.querySelector(s),view=$('#view'),sheet=$('#sheet');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const C=Object.fromEntries(E.COLORS.map(c=>[c.id,c]));
+const WARM=['真夏','薄手','ふつう','厚手','真冬'];
+const ymd=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const dayAt=(s,i)=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d+i)};
+const jd=d=>`${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`;
+const kg=g=>(g/1000).toFixed(1);
+
+// 保存処理。今後の同期はここを差し替える
+const store={db:null,
+  open(){return new Promise(r=>{try{const q=indexedDB.open('renpaku-coord',1);q.onupgradeneeded=()=>{q.result.createObjectStore('items',{keyPath:'id'});q.result.createObjectStore('kv')};q.onsuccess=()=>{this.db=q.result;r(true)};q.onerror=()=>r(false);q.onblocked=()=>r(false)}catch{r(false)}})},
+  all(){return new Promise((r,x)=>{const t=this.db.transaction(['items','kv']),a=t.objectStore('items').getAll(),b=t.objectStore('kv').get('trip');t.oncomplete=()=>r({items:a.result,trip:b.result});t.onerror=()=>x(t.error)})},
+  write(f){if(!this.db)return Promise.resolve();return new Promise((r,x)=>{const t=this.db.transaction(['items','kv'],'readwrite');f(t.objectStore('items'),t.objectStore('kv'));t.oncomplete=r;t.onerror=t.onabort=()=>x(t.error)}).catch(()=>toast('保存できませんでした。端末の空き容量を確認してください'))}};
+const newTrip=()=>({start:ymd(dayAt(ymd(new Date()),7)),nights:3,hi:15,lo:7,laundry:0,city:'',wx:null,balance:50,limit:7,bag:2500,days:[],plan:null,seed:1,checks:{},extras:[
+ ['下着',60,'set'],['靴下',50,'set'],['寝間着',400],['洗面用具',500],['充電器',200],['折りたたみ傘',250,'rain']].map(([name,g,per])=>({id:uid(),name,g,per:per||''}))});
+let items=[],trip=newTrip(),tab='trip',filt={cat:'',color:'',tags:[],q:'',all:false},queue=[],form=null,undo=null,timer,saved=true,dl=null,wx=null;
+const cityName=id=>E.CITIES.includes(id)?id:'';
+const API='https://api.aoikujira.com/tenki/week.php?fmt=json&city=';
+const byId=id=>items.find(i=>i.id===id);
+const saveTrip=()=>{trip.updatedAt=Date.now();return store.write((a,k)=>k.put(trip,'trip'))};
+const saveItem=it=>{it.updatedAt=Date.now();return store.write(a=>a.put(it))};
+function toast(t,u){undo=u||null;$('#toast span').textContent=t;$('#toast button').hidden=!u;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,u?7000:4000)}
+
+const SH={top:'<path d="M34 18 12 32l9 19 11-5v38h36V46l11 5 9-19-22-14c-3 9-29 9-32 0z"/>',bottom:'<path d="M30 14h40l7 72H56l-6-46-6 46H23z"/><path d="M30 14h40l1 8H29z" fill="#0003"/>',one:'<path d="M36 12l6 10q8 6 16 0l6-10 6 4-6 26 18 44H18l18-44-6-26z"/><path d="M36 42h28v5H34z" fill="#0003"/>',outer:'<path d="M36 12 14 26 8 74l13 2 6-28v40h46V48l6 28 13-2-6-48-22-14-14 14z"/><path d="M50 26v62" stroke="#0006" stroke-width="3"/><path d="M36 12l14 14 14-14 5 4-19 24-19-24z" fill="#0003"/>',shoes:'<path d="M12 36c10 6 18 4 24-4l22 22c8 7 30 4 31 18v4H12z"/><path d="M10 74h80v8H10z" fill="#fffd" stroke="#0005"/>'};
+const pic=i=>`<span class="pic">${i.photo?`<img src="${esc(i.photo)}" alt="">`:`<svg viewBox="0 0 100 100" aria-hidden="true" fill="${C[i.color].hex}" stroke="#0004" stroke-width="1.5" stroke-linejoin="round">${SH[i.cat]}</svg>`}</span>`;
+const chip=(type,name,val,label,on,dot)=>`<label class="chip"><input type="${type}" name="${name}" value="${esc(val)}" ${on?'checked':''}><span>${dot?`<i class="dot" style="background:${dot}"></i>`:''}${esc(label)}</span></label>`;
+
+const wet=()=>E.expand(trip).some(d=>d.rain);
+const extras=()=>trip.extras.filter(x=>x.per!=='rain'||wet()).map(x=>({...x,n:x.per==='set'?E.sets(trip)-1:1})).filter(x=>x.n>0);
+function total(){const L=E.luggage(items,trip.plan||[]),ex=extras().reduce((n,x)=>n+x.g*x.n,0);return{...L,ex,sum:L.packedG+ex+trip.bag}}
+const weightBox=T=>{const lim=trip.limit*1000,o=T.sum-lim;return`<div class="kg">約${kg(T.sum)}<small>kg</small></div>${lim?`<p class="${o>0?'over':''}">${o>0?`上限${trip.limit}kgを${kg(o)}kg超えています`:`上限${trip.limit}kgまで、あと${kg(-o)}kg`}</p><div class="bar"><i style="width:${Math.min(100,T.sum/lim*100)}%"></i></div>`:''}`};
+function repropose(next){if(next)trip.seed=(trip.seed||1)+1;trip.plan=E.propose(items,trip,trip.seed);trip.checks={};saveTrip()}
+
+function drawTrip(){
+ if(!items.length)return view.innerHTML=`<div class="hero"><div class="in"><h1>連泊コーデ</h1><p class="mt">手持ちの服から、日ごとの服装と荷物の重さを出します。</p><div class="case"><div class="lining"><p>まだ服が入っていません</p></div></div></div></div><div class="in"><h2>旅行によく着る服から登録</h2><p>写真はまとめて選べます。まず上下と靴、羽織りがそろえば提案できます。</p><div class="row mt"><button class="pri" data-do="add">写真から登録</button><button data-do="sample">サンプルの服で試す</button></div><p class="mt"><button class="txt" data-do="pickRestore">書き出したデータを復元</button></p></div>`;
+ const D=E.expand(trip),T=total(),end=dayAt(trip.start,trip.nights),plan=trip.plan;
+ const W=plan?E.warnings(items,trip,plan):[];
+ view.innerHTML=`<div class="hero"><div class="in"><div class="row sp"><div><h1>${trip.nights}泊${trip.nights+1}日</h1><p>${jd(dayAt(trip.start,0))}から${jd(end)}</p>${trip.city?`<p>${esc(cityName(trip.city))}</p>`:''}</div><button data-do="setup">条件を変える</button></div>
+ ${plan?`<div class="case"><div class="lining">${T.packed.map(pic).join('')||'<p>着ていく服だけで足ります</p>'}</div></div><div class="mt">${weightBox(T)}<p>服${kg(T.packedG)}kg、その他${kg(T.ex)}kg、バッグ${kg(trip.bag)}kg。着ていく服${kg(T.wornG)}kgは別です。</p></div>`:'<div class="case"><div class="lining"><p>条件を決めると、詰める服が並びます</p></div></div>'}</div></div>
+ <div class="in"><label class="f" for="bal">荷物とおしゃれのバランス</label><input id="bal" type="range" min="0" max="100" step="10" value="${trip.balance}"><div class="row sp sub"><span>軽さ</span><span>おしゃれ</span></div>
+ <div class="row mt"><button class="pri" data-do="go">${plan?'別の案を見る':'コーデを提案'}</button>${D.some(d=>Object.keys(d.locks).length)?'<button data-do="unlock">固定をすべて外す</button>':''}</div>
+ ${W.length?`<div class="warn"><ul>${W.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:''}
+ ${items.some(i=>i.sample)?'<p class="sub mt">サンプルの服が含まれています。クローゼットからまとめて消せます。</p>':''}
+ ${plan?D.map((d,i)=>{const o=plan[i],S=o.one?['one','outer','shoes']:['top','bottom','outer','shoes'];return`<section class="day"><div class="row sp"><h2>${i+1}日目 ${jd(dayAt(trip.start,i))}</h2></div><p class="sub">${E.SCENES[d.scene]}、${d.hi}℃ / ${d.lo}℃${(trip.days[i]||{}).fc?`、予報は${esc(trip.days[i].fc)}`:d.rain?'、雨':''}${trip.laundry===i+1?'、夜に洗濯':''}</p><div class="fitg">${S.map(k=>{const t=byId(o[k]),lock=t&&d.locks[k]===t.id;return`<button class="slot ${lock?'lock':''}" data-slot="${k}" data-day="${i}">${t?pic(t):`<span class="pic none">${k==='outer'?'なし':'未定'}</span>`}<span class="n">${t?esc(t.name):E.CATS[k]}${lock?'<br><b>固定中</b>':''}</span></button>`}).join('')}</div></section>`}).join('')+'<p class="sub mt">服を押すと、固定や差し替えができます。</p>'+(trip.wx?`<p class="sub">天気は${esc(trip.wx.at)}時点。出典は気象庁、クジラWeb API。</p>`:''):''}</div>`;
+}
+const tagList=()=>[...new Set(items.flatMap(i=>i.tags||[]))];
+const hit=i=>{const f=filt,names=[...(i.scenes||[]).map(s=>E.SCENES[s]),...(i.traits||[]).map(s=>E.TRAITS[s]),...(i.tags||[])];return(f.all||i.status!=='gone')&&(!f.cat||i.cat===f.cat)&&(!f.color||i.color===f.color)&&f.tags.every(t=>names.includes(t))&&(!f.q||(i.name+names.join(' ')+C[i.color].name).toLowerCase().includes(f.q.toLowerCase()))};
+const gridHtml=()=>{const o=Object.keys(E.CATS),L=items.filter(hit).sort((a,b)=>o.indexOf(a.cat)-o.indexOf(b.cat)||a.name.localeCompare(b.name,'ja'));return L.length?L.map(i=>`<button class="slot ${i.status!=='ok'?'off':''}" data-item="${esc(i.id)}">${pic(i)}<span class="n">${esc(i.name)}${i.status==='wash'?'<br><b>洗濯中</b>':i.status==='gone'?'<br><b>手放した</b>':''}</span></button>`).join(''):`<p>${items.length?'条件に合う服がありません。':'まだ服がありません。'}</p>`};
+function drawCloset(){
+ const used=new Set(items.map(i=>i.color)),tags=[...Object.values(E.SCENES),...Object.values(E.TRAITS),...tagList()];
+ view.innerHTML=`<div class="hero"><div class="in row sp"><div><h1>クローゼット</h1><p>${items.filter(i=>i.status!=='gone').length}着</p></div><button class="pri" data-do="add">服を追加</button></div></div><div class="in">
+ <input id="q" type="search" placeholder="名前やタグで探す" aria-label="名前やタグで探す" value="${esc(filt.q)}">
+ <div class="chips scroll mt">${chip('radio','fcat','','すべて',!filt.cat)}${Object.entries(E.CATS).map(([k,v])=>chip('radio','fcat',k,v,filt.cat===k)).join('')}</div>
+ <div class="chips scroll">${chip('radio','fcol','','全色',!filt.color)}${E.COLORS.filter(c=>used.has(c.id)).map(c=>chip('radio','fcol',c.id,c.name,filt.color===c.id,c.hex)).join('')}</div>
+ <div class="chips scroll">${[...new Set(tags)].map(t=>chip('checkbox','ftag',t,t,filt.tags.includes(t))).join('')}${chip('checkbox','fall','1','手放した服も表示',filt.all)}</div>
+ <div class="grid" id="grid">${gridHtml()}</div>
+ <h2 class="mt" style="padding-top:20px">データの保管</h2><p>服と写真は、この端末のブラウザにだけ保存されます。ブラウザのデータを消すと失われるので、ときどき書き出してください。</p>
+ <div class="row mt">${dl?'<button data-do="export">書き出す</button>':''}<button data-do="pickRestore">復元する</button>${items.some(i=>i.sample)?'<button class="del" data-do="clearSample">サンプルの服を消す</button>':''}</div>${dl?'':'<p class="sub mt">この画面では書き出しを使えません。</p>'}</div>`;
+}
+function drawPack(){
+ if(!trip.plan)return view.innerHTML='<div class="hero"><div class="in"><h1>持ち物</h1></div></div><div class="in"><p>コーデを提案すると、持ち物リストができます。</p><button class="pri mt" data-tab="trip">旅行へ</button></div>';
+ const T=total(),row=(id,html,right)=>`<div class="pk ${trip.checks[id]?'done':''}"><label><input type="checkbox" data-check="${esc(id)}" ${trip.checks[id]?'checked':''}>${html}</label>${right}</div>`;
+ const cl=t=>row(t.id,pic(t)+`<span>${esc(t.name)}</span>`,`<span class="sub">${t.weight>0?'':'約'}${E.weightOf(t)}g</span>`);
+ view.innerHTML=`<div class="hero"><div class="in"><h1>持ち物</h1><div class="mt" id="wb">${weightBox(T)}</div></div></div><div class="in">
+ <h2>詰める服</h2>${T.packed.map(cl).join('')||'<p>ありません。</p>'}
+ <h2 class="mt">その他</h2><p class="sub">重さは目安です。右の数字で1つあたりの重さ(g)を直せます。</p>
+ ${extras().map(x=>row(x.id,`<span>${esc(x.name)}${x.n>1||x.per==='set'?` ${x.n}組`:''}</span>`,`<input type="number" inputmode="numeric" min="0" max="20000" value="${x.g}" data-g="${esc(x.id)}" aria-label="${esc(x.name)}の重さ(g)"><button class="txt del" data-do="delEx" data-id="${esc(x.id)}" aria-label="${esc(x.name)}を削除">削除</button>`)).join('')}
+ <form id="exform" class="row mt" style="flex-wrap:nowrap"><input id="exn" placeholder="持ち物を追加" aria-label="持ち物の名前" required maxlength="40"><input id="exg" type="number" inputmode="numeric" min="0" max="20000" placeholder="g" aria-label="重さ(g)" style="width:90px"><button class="pri" style="flex:none">追加</button></form>
+ <h2 class="mt">着ていく服</h2><p class="sub">荷物の重さには含みません。</p>${T.worn.map(cl).join('')}</div>`;
+}
+function draw(top){({trip:drawTrip,closet:drawCloset,pack:drawPack})[tab]();document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(top)view.scrollTop=0;if(!saved&&!$('#nosave'))view.insertAdjacentHTML('afterbegin','<div class="in warn" id="nosave">この画面では端末に保存できません。閉じると入力は消えます。</div>')}
+const open=h=>{sheet.innerHTML=h;if(!sheet.open)sheet.showModal();sheet.scrollTop=0};
+
+const dayRows=(n,days)=>Array.from({length:n+1},(_,i)=>{const d=days[i]||{};return`<div class="dr" data-d="${i}"><b>${i+1}日目 <span class="sub fc" data-fc="${esc(d.fc||'')}">${esc(d.fc||'')}</span></b><label>予定<select name="scene">${Object.entries(E.SCENES).map(([k,v])=>`<option value="${k}" ${d.scene===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="ck"><input type="checkbox" name="rain" ${d.rain?'checked':''}>雨</label><label>最高℃<input type="number" name="hi" min="-30" max="45" placeholder="共通" value="${d.hi??''}"></label><label>最低℃<input type="number" name="lo" min="-30" max="45" placeholder="共通" value="${d.lo??''}"></label></div>`}).join('');
+const washOpts=(n,v)=>'<option value="0">しない</option>'+Array.from({length:n},(_,i)=>`<option value="${i+1}" ${v===i+1?'selected':''}>${i+1}日目の夜</option>`).join('');
+const wxText=w=>w.f+(w.near&&w.hi!==null?'（気温は近い日の予報）':'');
+// 取得した予報を、条件シートの日ごとの欄へ入れる
+function applyWx(){const s=$('#t0').value;if(!/^\d{4}-\d\d-\d\d$/.test(s))return;const rows=[...document.querySelectorAll('.dr')];let n=0;
+ rows.forEach((r,i)=>{const w=wx&&wx.city===$('#tc').value?wx.days[ymd(dayAt(s,i))]:null,fc=r.querySelector('.fc'),v=k=>r.querySelector(`[name=${k}]`);
+  if(w){n++;v('hi').value=w.hi??'';v('lo').value=w.lo??'';v('rain').checked=w.rain}else if(fc.dataset.fc){v('hi').value=v('lo').value='';v('rain').checked=false}
+  fc.dataset.fc=fc.textContent=w?wxText(w):''});
+ const last=wx&&Object.keys(wx.days).sort().pop();
+ $('#wxmsg').textContent=!wx?'':n===rows.length?`${n}日分の予報を入れました。`:`予報は${jd(dayAt(last,0))}までです。${n?`${n}日分を入れました。残りの日は`:'この日程は'}下の共通の気温を使います。出発が近づいたら取得し直してください。`}
+function useWx(json){const p=E.parseForecast(json);wx={city:$('#tc').value,...p};$('#wxman').hidden=true;applyWx()}
+async function getWx(b){const id=$('#tc').value,msg=$('#wxmsg');if(!id){msg.textContent='旅行先を選んでください。';return}
+ b.disabled=true;msg.textContent='天気を取得しています。';const a=new AbortController(),tm=setTimeout(()=>a.abort(),10000);
+ try{const r=await fetch(API+encodeURIComponent(id),{signal:a.signal});if(!r.ok)throw 0;const j=await r.json();if($('#tc')?.value===id)useWx(j)}
+ catch{if($('#tc')?.value===id){msg.textContent='自動で取得できませんでした。下の手順で貼り付けると使えます。';$('#wxlink').href=API+encodeURIComponent(id);$('#wxman').hidden=false}}
+ finally{clearTimeout(tm);b.disabled=false}}
+function setup(){wx=trip.wx;const t=trip,num=(id,l,v,a)=>`<div><label class="f" for="${id}">${l}</label><input id="${id}" type="number" value="${v}" ${a}></div>`;
+ open(`<form class="in" id="tripform"><h2>旅行の条件</h2><div class="mt"><label class="f" for="tc">旅行先</label><div class="row" style="flex-wrap:nowrap"><select id="tc"><option value="">選ばない</option>${E.CITIES.map(n=>`<option ${t.city===n?'selected':''}>${n}</option>`).join('')}</select><button type="button" data-do="wx" style="flex:none">天気を取得</button></div><p class="sub">一覧にない場所は、近い都市を選んでください。</p><p id="wxmsg" role="status" style="font-weight:700"></p><div id="wxman" hidden><p><a id="wxlink" target="_blank" rel="noopener" style="color:inherit;font-weight:700">天気データを開く</a>。表示された文字をすべてコピーして、下に貼り付けます。</p><textarea id="wxin" rows="3" aria-label="天気データ" placeholder="ここに貼り付け" style="width:100%;font-size:16px;border-radius:8px;padding:8px;background:var(--bg)"></textarea></div></div><div class="two mt"><div><label class="f" for="t0">出発日</label><input id="t0" type="date" required value="${t.start}"></div>${num('tn','泊数',t.nights,'min="1" max="14" required')}${num('th','共通の最高気温（℃）',t.hi,'min="-30" max="45" required')}${num('tl','共通の最低気温（℃）',t.lo,'min="-30" max="45" required')}<div><label class="f" for="tw">洗濯</label><select id="tw">${washOpts(t.nights,t.laundry)}</select></div>${num('tm','重さの上限（kg）',t.limit||'','min="0" max="50" step="0.1" placeholder="なし"')}${num('tb','バッグ本体（kg）',t.bag/1000,'min="0" max="15" step="0.1" required')}</div><h2 class="mt">日ごとの予定</h2><p class="sub">気温が空欄の日は、共通の気温を使います。予報は書き換えられます。</p><div id="drs">${dayRows(t.nights,t.days)}</div><div class="foot"><button type="button" data-do="close">閉じる</button><button class="pri">この条件で提案</button></div></form>`)}
+const readDays=()=>[...document.querySelectorAll('.dr')].map((r,i)=>{const v=n=>r.querySelector(`[name=${n}]`),n=k=>v(k).value===''?undefined:+v(k).value;return{scene:v('scene').value,rain:v('rain').checked,hi:n('hi'),lo:n('lo'),fc:r.querySelector('.fc').dataset.fc,locks:(trip.days[i]||{}).locks||{}}});
+
+function editItem(it,isNew){form={...it,isNew};
+ open(`<form class="in" id="itemform"><h2>${isNew?'服を登録':'服を編集'}${queue.length?`（残り${queue.length}枚）`:''}</h2><div class="row mt"><div style="width:120px" id="fp">${pic(form)}</div><button type="button" data-do="photo">${it.photo?'写真を替える':'写真を選ぶ'}</button></div>
+ <fieldset><legend>種類（必須）</legend><div class="chips">${Object.entries(E.CATS).map(([k,v])=>chip('radio','cat',k,v,!it.fresh&&it.cat===k)).join('')}</div></fieldset>
+ <fieldset><legend>色（必須）</legend>${it.guess?'<p class="sub">写真の中央から推測しました。違えば直してください。</p>':''}<div class="chips">${E.COLORS.map(c=>chip('radio','color',c.id,c.name,(!it.fresh||it.guess)&&it.color===c.id,c.hex)).join('')}</div></fieldset>
+ <fieldset><legend>暖かさ（必須）</legend><div class="chips">${WARM.map((w,i)=>chip('radio','warmth',i+1,`${i+1} ${w}`,!it.fresh&&it.warmth===i+1)).join('')}</div></fieldset>
+ <div class="two mt"><div><label class="f" for="iname">名前</label><input id="iname" maxlength="40" placeholder="空欄なら自動" value="${esc(it.name)}"></div><div><label class="f" for="iw">重さ（g）</label><input id="iw" type="number" inputmode="numeric" min="0" max="10000" placeholder="空欄なら目安" value="${it.weight||''}"></div></div>
+ <fieldset><legend>合う場面</legend><p class="sub">選ばなければ、どの場面でも使います。</p><div class="chips">${Object.entries(E.SCENES).map(([k,v])=>chip('checkbox','scenes',k,v,it.scenes.includes(k))).join('')}</div></fieldset>
+ <fieldset><legend>特性</legend><div class="chips">${Object.entries(E.TRAITS).map(([k,v])=>chip('checkbox','traits',k,v,it.traits.includes(k))).join('')}</div></fieldset>
+ <div class="mt"><label class="f" for="itags">自由タグ</label><input id="itags" placeholder="例 お気に入り、夏の旅行" value="${esc(it.tags.join('、'))}"></div>
+ ${isNew?'':`<fieldset><legend>状態</legend><div class="chips">${[['ok','使える'],['wash','洗濯中'],['gone','手放した']].map(([k,v])=>chip('radio','status',k,v,it.status===k)).join('')}</div></fieldset><button type="button" class="txt del mt" data-do="delItem">この服を削除</button>`}
+ <p id="err" role="alert" style="color:var(--red);font-weight:700"></p><div class="foot"><button type="button" data-do="${queue.length?'skip':'close'}">${queue.length?'飛ばす':'閉じる'}</button><button class="pri">${queue.length?'保存して次へ':'保存'}</button></div></form>`)}
+const blank=()=>({id:uid(),name:'',cat:'top',color:'white',warmth:3,scenes:[],traits:[],tags:[],weight:0,status:'ok',photo:'',fresh:true});
+async function shrink(file){const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,im.naturalWidth*k|0);c.height=Math.max(1,im.naturalHeight*k|0);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+ const w=Math.max(1,c.width*.3|0),h=Math.max(1,c.height*.3|0),p=g.getImageData(c.width*.35|0,c.height*.35|0,w,h).data,s=[0,0,0];for(let i=0;i<p.length;i+=4)for(let j=0;j<3;j++)s[j]+=p[i+j];const m=s.map(v=>v/(p.length/4));
+ let best='white',bd=1e9;for(const q of E.COLORS){const d=[1,3,5].reduce((n,o,j)=>n+(parseInt(q.hex.slice(o,o+2),16)-m[j])**2,0);if(d<bd){bd=d;best=q.id}}return{photo:c.toDataURL('image/jpeg',.8),color:best}}finally{URL.revokeObjectURL(url)}}
+async function nextPhoto(){const f=queue.shift();if(!f){sheet.close();draw();return}try{const r=await shrink(f);editItem({...blank(),...r,guess:true},true)}catch{toast('読み込めない写真がありました。JPEGかPNGで試してください');nextPhoto()}}
+// 使えなくなった服を提案から外す
+function dropFromPlan(id){if(!trip.plan)return;trip.plan=trip.plan.map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v===id?null:v])));trip.days.forEach(d=>{for(const k in d.locks||{})if(d.locks[k]===id)delete d.locks[k]});saveTrip()}
+
+function slotSheet(i,k){const t=byId(trip.plan[i][k]),L=((trip.days[i]||{}).locks||{})[k],alts=E.alternatives(items,trip,trip.plan,i,k);
+ open(`<div class="in"><h2>${i+1}日目の${E.CATS[k]}</h2>${t?`<div class="row mt"><div style="width:110px">${pic(t)}</div><div><b>${esc(t.name)}</b><p class="sub">${C[t.color].name}、暖かさ${t.warmth}、${t.weight>0?'':'約'}${E.weightOf(t)}g</p></div></div><div class="row mt"><button data-do="lock" data-day="${i}" data-k="${k}">${L===t.id?'固定を外す':'この服で固定'}</button>${k==='outer'?`<button data-swap="" data-day="${i}" data-k="${k}">羽織りなしにする</button>`:''}</div>`:''}
+ <h2 class="mt">差し替える</h2><p class="sub">おすすめ順です。ほかの日は変わりません。</p><div class="grid">${alts.map(a=>`<button class="slot" data-swap="${esc(a.id)}" data-day="${i}" data-k="${k}">${pic(a)}<span class="n">${esc(a.name)}</span></button>`).join('')||'<p>ほかに使える服がありません。</p>'}</div>
+ ${k==='top'||k==='bottom'?(items.some(a=>a.cat==='one'&&a.status==='ok')?`<button class="txt" data-slot="one" data-day="${i}">ワンピースに替える</button>`:''):k==='one'?`<button class="txt" data-slot="top" data-day="${i}">上下の服に替える</button>`:''}<div class="foot"><button class="pri" data-do="close">閉じる</button></div></div>`)}
+function dayObj(i){while(trip.days.length<=i)trip.days.push({scene:'walk',rain:false,locks:{}});const d=trip.days[i];d.locks=d.locks||{};return d}
+
+const SAMPLE=[['白Tシャツ','top','white',2],['ボーダーカットソー','top','navy',3,['walk','relax']],['グレーのスウェット','top','gray',4,['walk','relax','active']],['ネイビーニット','top','navy',4,['walk','neat']],['白シャツ','top','white',3,['walk','neat']],['赤いニット','top','red',4,['walk','neat']],['黒の長袖T','top','black',3],['速乾Tシャツ','top','blue',1,['active'],['nowrinkle']],['ジーンズ','bottom','denim',3,['walk','relax']],['黒スラックス','bottom','black',3,['walk','neat'],['nowrinkle']],['ベージュチノ','bottom','beige',3,['walk','neat','relax']],['ストレッチパンツ','bottom','gray',2,['active','relax','walk'],['nowrinkle']],['紺のワンピース','one','navy',3,['walk','neat'],['nowrinkle']],['カーディガン','outer','beige',2,['walk','neat','relax']],['マウンテンパーカー','outer','khaki',3,['walk','active'],['rain','nowrinkle']],['ウールコート','outer','gray',5,['walk','neat'],['bulky']],['薄手ダウン','outer','black',4,[],['nowrinkle']],['白スニーカー','shoes','white',2,['walk','active','relax']],['革靴','shoes','brown',3,['walk','neat']],['防水ブーツ','shoes','black',3,[],['rain']]];
+function normalize(r){if(!r||typeof r!=='object'||!E.CATS[r.cat]||!C[r.color])return null;const a=(v,m)=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&(!m||m[x])).slice(0,30):[];return{id:String(r.id||uid()),name:String(r.name||E.CATS[r.cat]).slice(0,40),cat:r.cat,color:r.color,warmth:Math.min(5,Math.max(1,Math.round(+r.warmth)||3)),scenes:a(r.scenes,E.SCENES),traits:a(r.traits,E.TRAITS),tags:a(r.tags),weight:Math.max(0,+r.weight||0),status:['ok','wash','gone'].includes(r.status)?r.status:'ok',photo:/^data:image\/(jpeg|png|webp);base64,/.test(r.photo)?r.photo:'',sample:!!r.sample,updatedAt:+r.updatedAt||Date.now()}}
+function normTrip(t){const b=newTrip();if(!t||typeof t!=='object')return b;const n=(v,d,a,z)=>v!==null&&v!==''&&Number.isFinite(+v)?Math.min(z,Math.max(a,+v)):d;
+ const ids=new Set(items.map(i=>i.id)),nights=Math.round(n(t.nights,3,1,14));
+ let wx0=null;if(t.wx&&E.CITIES.includes(t.wx.city)&&t.wx.days&&typeof t.wx.days==='object'){const o=Object.entries(t.wx.days).filter(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&v).slice(0,12).map(([k,v])=>[k,{f:String(v.f||'').slice(0,30),rain:!!v.rain,hi:n(v.hi,null,-60,60),lo:n(v.lo,null,-60,60),near:!!v.near}]);if(o.length)wx0={city:t.wx.city,at:String(t.wx.at||'').slice(0,16),days:Object.fromEntries(o)}}
+ return{...b,city:cityName(t.city)?t.city:'',wx:wx0,start:/^\d{4}-\d\d-\d\d$/.test(t.start)?t.start:b.start,nights,hi:n(t.hi,15,-30,45),lo:n(t.lo,7,-30,45),laundry:Math.round(n(t.laundry,0,0,nights)),balance:n(t.balance,50,0,100),limit:n(t.limit,0,0,50),bag:n(t.bag,2500,0,15000),seed:n(t.seed,1,1,1e9),
+ days:(Array.isArray(t.days)?t.days:[]).slice(0,15).map(d=>({scene:E.SCENES[d?.scene]?d.scene:'walk',rain:!!d?.rain,fc:String(d?.fc||'').slice(0,60),hi:d?.hi==null?undefined:n(d.hi,undefined,-30,45),lo:d?.lo==null?undefined:n(d.lo,undefined,-30,45),locks:Object.fromEntries(Object.entries(d?.locks||{}).filter(([k,v])=>E.CATS[k]&&ids.has(v)))})),
+ plan:Array.isArray(t.plan)&&t.plan.length===nights+1?t.plan.map(o=>Object.fromEntries(E.SLOTS.map(k=>[k,ids.has(o?.[k])?o[k]:null]))):null,
+ checks:t.checks&&typeof t.checks==='object'?{...t.checks}:{},extras:Array.isArray(t.extras)?t.extras.slice(0,100).map(x=>({id:String(x?.id||uid()),name:String(x?.name||'').slice(0,40),g:n(x?.g,0,0,20000),per:['set','rain'].includes(x?.per)?x.per:''})):b.extras}}
+const replaceAll=()=>store.write((a,k)=>{a.clear();items.forEach(i=>a.put(i));k.put(trip,'trip')});
+
+const act={
+ wx:getWx,
+ add(){form=null;open('<div class="in"><h2>服を追加</h2><p>写真は複数まとめて選べます。1枚ずつタグを付けて保存します。</p><div class="foot"><button data-do="close">閉じる</button><button data-do="noPhoto">写真なし</button><button class="pri" data-do="pick">写真を選ぶ</button></div></div>')},
+ pick(){form=null;$('#photos').click()},photo(){$('#photos').click()},noPhoto(){queue=[];editItem(blank(),true)},skip(){nextPhoto()},close(){queue=[];sheet.close()},setup,
+ sample(){items=SAMPLE.map(([name,cat,color,warmth,scenes=[],traits=[]])=>({...blank(),name,cat,color,warmth,scenes,traits,fresh:undefined,sample:true}));trip=newTrip();dayObj(3);trip.days[1].scene='neat';trip.days[2].rain=true;repropose();replaceAll();draw(true)},
+ clearSample(){const old=items,ot=structuredClone(trip);items=items.filter(i=>!i.sample);old.filter(i=>i.sample).forEach(i=>dropFromPlan(i.id));if(!items.length)trip.plan=null;replaceAll();draw(true);toast('サンプルの服を消しました',()=>{items=old;trip=ot;replaceAll()})},
+ go(){if(!items.some(i=>i.status==='ok'))return toast('使える服がありません');repropose(!!trip.plan);draw()},
+ unlock(){trip.days.forEach(d=>d.locks={});saveTrip();draw()},
+ lock(b){const i=+b.dataset.day,k=b.dataset.k,d=dayObj(i),id=trip.plan[i][k];if(d.locks[k]===id)delete d.locks[k];else d.locks[k]=id;saveTrip();sheet.close();draw()},
+ delItem(){const it=byId(form.id),ot=structuredClone(trip);items=items.filter(i=>i!==it);dropFromPlan(it.id);store.write(a=>a.delete(it.id));sheet.close();draw();toast(`「${it.name}」を削除しました`,()=>{items.push(it);trip=ot;saveItem(it);saveTrip()})},
+ delEx(b){const old=trip.extras;trip.extras=old.filter(x=>x.id!==b.dataset.id);saveTrip();draw();toast('持ち物を削除しました',()=>{trip.extras=old;saveTrip()})},
+ undo(){if(undo)undo();undo=null;$('#toast').hidden=true;draw()},
+ pickRestore(){$('#restore').click()},
+ async export(){try{await dl.save({filename:`renpaku-coord-${ymd(new Date())}.json`,data:JSON.stringify({app:'renpaku-coord',version:1,items,trip})});toast('書き出しました')}catch{toast('書き出しは完了していません')}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tab){tab=d.tab;draw(true)}
+ else if(d.slot)slotSheet(+d.day,d.slot);
+ else if(d.item)editItem(byId(d.item),false);
+ else if(d.swap!==undefined){const i=+d.day,k=d.k,o=dayObj(i);trip.plan[i]=E.swap(trip.plan[i],k,d.swap||null);for(const s in o.locks)if(trip.plan[i][s]!==o.locks[s])delete o.locks[s];if(d.swap)o.locks[k]=d.swap;saveTrip();sheet.close();draw();if(d.swap)toast('差し替えて固定しました')}
+ else if(d.do)act[d.do](b)});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='photos'){const f=[...t.files];t.value='';if(!f.length)return;if(form&&sheet.open){try{const r=await shrink(f[0]);form.photo=r.photo;$('#fp').innerHTML=pic(form)}catch{toast('この写真は読み込めません。JPEGかPNGで試してください')}}else{queue=f;nextPhoto()}}
+ else if(t.id==='restore'){const f=t.files[0];t.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='renpaku-coord'||!Array.isArray(j.items))throw 0;const oi=items,ot=trip;items=j.items.map(normalize).filter(Boolean);trip=normTrip(j.trip);await replaceAll();draw(true);toast(`${items.length}着を復元しました`,()=>{items=oi;trip=ot;replaceAll()})}catch{toast('このファイルは復元できません')}}
+ else if(t.id==='bal'){trip.balance=+t.value;if(trip.plan)repropose();else saveTrip();draw()}
+ else if(t.id==='tn'){const n=Math.min(14,Math.max(1,Math.round(+t.value)||1));t.value=n;const d=readDays();$('#drs').innerHTML=dayRows(n,d);$('#tw').innerHTML=washOpts(n,+$('#tw').value);if(wx)applyWx()}
+ else if(t.id==='t0'||t.id==='tc'){$('#wxman').hidden=true;if(t.id==='tc'&&wx&&wx.city!==t.value)wx=null;applyWx()}
+ else if(t.name==='fcat'){filt.cat=t.value;$('#grid').innerHTML=gridHtml()}
+ else if(t.name==='fcol'){filt.color=t.value;$('#grid').innerHTML=gridHtml()}
+ else if(t.name==='ftag'){filt.tags=t.checked?[...filt.tags,t.value]:filt.tags.filter(x=>x!==t.value);$('#grid').innerHTML=gridHtml()}
+ else if(t.name==='fall'){filt.all=t.checked;$('#grid').innerHTML=gridHtml()}
+ else if(t.dataset.check){trip.checks[t.dataset.check]=t.checked;t.closest('.pk').classList.toggle('done',t.checked);saveTrip()}
+ else if(t.dataset.g){const x=trip.extras.find(x=>x.id===t.dataset.g);x.g=Math.min(20000,Math.max(0,+t.value||0));t.value=x.g;$('#wb').innerHTML=weightBox(total());saveTrip()}
+ else if(form&&(t.name==='cat'||t.name==='color')&&t.closest('#itemform')){form[t.name]=t.value;if(!form.photo)$('#fp').innerHTML=pic(form)}});
+document.addEventListener('input',e=>{if(e.target.id==='wxin'&&e.target.value.trim()){try{useWx(JSON.parse(e.target.value))}catch{$('#wxmsg').textContent='天気データとして読めません。最初から最後までコピーしてください。'}return}
+ if(e.target.id==='q'){filt.q=e.target.value;$('#grid').innerHTML=gridHtml()}});
+document.addEventListener('submit',e=>{e.preventDefault();
+ if(e.target.id==='tripform'){const v=id=>+$('#'+id).value,days=readDays(),a=Math.max(v('th'),v('tl')),b=Math.min(v('th'),v('tl'));Object.assign(trip,{city:$('#tc').value,wx:wx&&wx.city===$('#tc').value?wx:null,start:$('#t0').value,nights:v('tn'),hi:a,lo:b,laundry:v('tw'),limit:v('tm'),bag:Math.round(v('tb')*1000),days});repropose();sheet.close();draw(true)}
+ else if(e.target.id==='exform'){trip.extras.push({id:uid(),name:$('#exn').value.trim()||'持ち物',g:Math.max(0,+$('#exg').value||0),per:''});saveTrip();draw()}
+ else if(e.target.id==='itemform'){const f=new FormData(e.target),miss=[['cat','種類'],['color','色'],['warmth','暖かさ']].filter(([k])=>!f.get(k)).map(x=>x[1]);if(miss.length){$('#err').textContent=miss.join('と')+'を選んでください';return}
+  const{isNew,fresh,guess,...base}=form,cat=f.get('cat'),color=f.get('color');
+  const it={...base,cat,color,warmth:+f.get('warmth'),name:$('#iname').value.trim()||C[color].name+'の'+E.CATS[cat],weight:Math.max(0,+$('#iw').value||0),scenes:f.getAll('scenes'),traits:f.getAll('traits'),tags:[...new Set($('#itags').value.split(/[、,，\s]+/).filter(Boolean))],status:f.get('status')||'ok'};
+  const old=byId(it.id);if(isNew)items.push(it);else items=items.map(i=>i.id===it.id?it:i);saveItem(it);
+  if(old&&(it.status!=='ok'||it.cat!==old.cat))dropFromPlan(it.id);
+  if(queue.length)nextPhoto();else{sheet.close();draw();toast('保存しました')}}});
+sheet.addEventListener('close',()=>{if(sheet.open)return;queue=[];form=null;sheet.innerHTML=''});
+(async()=>{saved=await store.open();if(saved)try{const r=await store.all();items=r.items.map(normalize).filter(Boolean);trip=normTrip(r.trip)}catch{saved=false}draw();
+ try{dl=window.claude?.use?await window.claude.use('downloads'):{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};if(dl&&tab==='closet'&&!sheet.open)draw()}catch{}})();
+}
+</script></body></html>
