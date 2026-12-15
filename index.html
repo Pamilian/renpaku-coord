@@ -71,7 +71,7 @@ fieldset{border:0;padding:0;margin:18px 0 0}legend,label.f{font-weight:700;paddi
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" hidden><span></span><button data-do="undo">元に戻す</button></div>
 <input id="photos" type="file" accept="image/*" multiple hidden><input id="restore" type="file" accept=".json,application/json" hidden>
-<script src="engine.js"></script>
+<script src="engine.js"></script><script src="sync.js"></script><script src="firebase-config.js"></script>
 <script>
 {
 const E=window.Engine,$=s=>document.querySelector(s),view=$('#view'),sheet=$('#sheet');
@@ -87,7 +87,7 @@ const kg=g=>(g/1000).toFixed(1);
 // 保存処理。今後の同期はここを差し替える
 const store={db:null,
   open(){return new Promise(r=>{try{const q=indexedDB.open('renpaku-coord',1);q.onupgradeneeded=()=>{q.result.createObjectStore('items',{keyPath:'id'});q.result.createObjectStore('kv')};q.onsuccess=()=>{this.db=q.result;r(true)};q.onerror=()=>r(false);q.onblocked=()=>r(false)}catch{r(false)}})},
-  all(){return new Promise((r,x)=>{const t=this.db.transaction(['items','kv']),a=t.objectStore('items').getAll(),b=t.objectStore('kv').get('trip');t.oncomplete=()=>r({items:a.result,trip:b.result});t.onerror=()=>x(t.error)})},
+  all(){return new Promise((r,x)=>{const t=this.db.transaction(['items','kv']),a=t.objectStore('items').getAll(),b=t.objectStore('kv').get('trip'),c=t.objectStore('kv').get('sync');t.oncomplete=()=>r({items:a.result,trip:b.result,sync:c.result});t.onerror=()=>x(t.error)})},
   write(f){if(!this.db)return Promise.resolve();return new Promise((r,x)=>{const t=this.db.transaction(['items','kv'],'readwrite');f(t.objectStore('items'),t.objectStore('kv'));t.oncomplete=r;t.onerror=t.onabort=()=>x(t.error)}).catch(()=>toast('保存できませんでした。端末の空き容量を確認してください'))}};
 const newTrip=()=>({start:ymd(dayAt(ymd(new Date()),7)),nights:3,hi:15,lo:7,laundry:0,city:'',wx:null,balance:50,limit:7,bag:2500,days:[],plan:null,seed:1,checks:{},extras:[
  ['下着',60,'set'],['靴下',50,'set'],['寝間着',400],['洗面用具',500],['充電器',200],['折りたたみ傘',250,'rain']].map(([name,g,per])=>({id:uid(),name,g,per:per||''}))});
@@ -95,8 +95,24 @@ let items=[],trip=newTrip(),tab='trip',filt={cat:'',color:'',tags:[],q:'',all:fa
 const cityName=id=>E.CITIES.includes(id)?id:'';
 const API='https://api.aoikujira.com/tenki/week.php?fmt=json&city=';
 const byId=id=>items.find(i=>i.id===id);
-const saveTrip=()=>{trip.updatedAt=Date.now();return store.write((a,k)=>k.put(trip,'trip'))};
-const saveItem=it=>{it.updatedAt=Date.now();return store.write(a=>a.put(it))};
+// 同期の状態。known は最後に保存した服で、まとめて入れ替えたときの差分を出すのに使う
+let known=new Map(),sync=null,fb=null,user=null,syncState='',stale=false;
+const host={meta:Sync.emptyMeta(),items:()=>items,trip:()=>trip,
+ saveMeta(){store.write((a,k)=>k.put(host.meta,'sync'))},
+ status(x){syncState=x;const e=$('#syncmsg');if(e)e.textContent=syncText()},
+ apply({upserts,deletes,trip:t}){const up=upserts.map(normalize).filter(Boolean),gone=new Set([...deletes,...up.map(i=>i.id)]);
+  items=[...items.filter(i=>!gone.has(i.id)),...up];known=new Map(items.map(i=>[i.id,i]));
+  const at=t?t.updatedAt:trip.updatedAt;trip=normTrip(t||trip);trip.updatedAt=+at||0;
+  store.write((a,k)=>{deletes.forEach(i=>a.delete(i));up.forEach(i=>a.put(i));k.put(trip,'trip')});refresh()}};
+sync=new Sync.SyncCore(host);
+const syncText=()=>({syncing:'同期しています。',ok:'同期済みです。',error:'同期できていません。通信が戻ると自動でやり直します。'}[syncState]||'');
+// 入力中の画面は書き換えず、入力が終わってから描き直す
+function refresh(){if(sheet.open&&!$('#itemform')&&!$('#tripform'))sheet.close();const f=document.activeElement;if(f&&view.contains(f)&&f.matches('input:not([type=checkbox]):not([type=radio])')){stale=true;return}stale=false;const y=view.scrollTop;draw();view.scrollTop=y}
+// 端末の時計がずれていても、今の版より必ず新しい日時にする
+const after=x=>Math.max(Date.now(),(x?.updatedAt||0)+1);
+const saveTrip=()=>{trip.updatedAt=after(trip);sync.mark('_trip');return store.write((a,k)=>{k.put(trip,'trip');k.put(host.meta,'sync')})};
+const saveItem=it=>{it.updatedAt=after(it);known.set(it.id,it);if(!it.sample)sync.mark(it.id);return store.write((a,k)=>{a.put(it);k.put(host.meta,'sync')})};
+const removeItem=it=>{known.delete(it.id);if(!it.sample)sync.mark(it.id,after(it));return store.write((a,k)=>{a.delete(it.id);k.put(host.meta,'sync')})};
 function toast(t,u){undo=u||null;$('#toast span').textContent=t;$('#toast button').hidden=!u;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,u?7000:4000)}
 
 const SH={top:'<path d="M34 18 12 32l9 19 11-5v38h36V46l11 5 9-19-22-14c-3 9-29 9-32 0z"/>',bottom:'<path d="M30 14h40l7 72H56l-6-46-6 46H23z"/><path d="M30 14h40l1 8H29z" fill="#0003"/>',one:'<path d="M36 12l6 10q8 6 16 0l6-10 6 4-6 26 18 44H18l18-44-6-26z"/><path d="M36 42h28v5H34z" fill="#0003"/>',outer:'<path d="M36 12 14 26 8 74l13 2 6-28v40h46V48l6 28 13-2-6-48-22-14-14 14z"/><path d="M50 26v62" stroke="#0006" stroke-width="3"/><path d="M36 12l14 14 14-14 5 4-19 24-19-24z" fill="#0003"/>',shoes:'<path d="M12 36c10 6 18 4 24-4l22 22c8 7 30 4 31 18v4H12z"/><path d="M10 74h80v8H10z" fill="#fffd" stroke="#0005"/>'};
@@ -124,6 +140,9 @@ function drawTrip(){
 const tagList=()=>[...new Set(items.flatMap(i=>i.tags||[]))];
 const hit=i=>{const f=filt,names=[...(i.scenes||[]).map(s=>E.SCENES[s]),...(i.traits||[]).map(s=>E.TRAITS[s]),...(i.tags||[])];return(f.all||i.status!=='gone')&&(!f.cat||i.cat===f.cat)&&(!f.color||i.color===f.color)&&f.tags.every(t=>names.includes(t))&&(!f.q||(i.name+names.join(' ')+C[i.color].name).toLowerCase().includes(f.q.toLowerCase()))};
 const gridHtml=()=>{const o=Object.keys(E.CATS),L=items.filter(hit).sort((a,b)=>o.indexOf(a.cat)-o.indexOf(b.cat)||a.name.localeCompare(b.name,'ja'));return L.length?L.map(i=>`<button class="slot ${i.status!=='ok'?'off':''}" data-item="${esc(i.id)}">${pic(i)}<span class="n">${esc(i.name)}${i.status==='wash'?'<br><b>洗濯中</b>':i.status==='gone'?'<br><b>手放した</b>':''}</span></button>`).join(''):`<p>${items.length?'条件に合う服がありません。':'まだ服がありません。'}</p>`};
+const syncHtml=()=>!window.FIREBASE_CONFIG?'':user?`<p><b>${esc(user.email)}</b>で同期中。<span id="syncmsg" role="status">${syncText()}</span></p>${items.some(i=>i.sample)?'<p class="sub">サンプルの服は同期しません。</p>':''}<p><button class="txt" data-do="logout">同期をやめる（ログアウト）</button></p>`:`<p>ログインすると、ほかの端末と服や旅行の内容がそろいます。写真も、あなたのFirebaseに送られます。</p><p class="mt"><button class="pri" data-do="login" ${fb?'':'disabled'}>${fb?'Googleでログインして同期':syncState==='nolib'?'同期に接続できません':'同期の準備中'}</button></p>`;
+async function startFirebase(){if(!window.FIREBASE_CONFIG)return;try{fb=await Sync.connectFirebase(window.FIREBASE_CONFIG,u=>{user=u;if(u)sync.start(u.uid,fb.remote(u.uid));else{sync.stop();syncState=''}if(tab==='closet')refresh()})}catch{syncState='nolib'}if(tab==='closet')refresh()}
+addEventListener('online',()=>sync.flush());document.addEventListener('focusout',()=>setTimeout(()=>{if(stale)refresh()},200));
 function drawCloset(){
  const used=new Set(items.map(i=>i.color)),tags=[...Object.values(E.SCENES),...Object.values(E.TRAITS),...tagList()];
  view.innerHTML=`<div class="hero"><div class="in row sp"><div><h1>クローゼット</h1><p>${items.filter(i=>i.status!=='gone').length}着</p></div><button class="pri" data-do="add">服を追加</button></div></div><div class="in">
@@ -132,7 +151,7 @@ function drawCloset(){
  <div class="chips scroll">${chip('radio','fcol','','全色',!filt.color)}${E.COLORS.filter(c=>used.has(c.id)).map(c=>chip('radio','fcol',c.id,c.name,filt.color===c.id,c.hex)).join('')}</div>
  <div class="chips scroll">${[...new Set(tags)].map(t=>chip('checkbox','ftag',t,t,filt.tags.includes(t))).join('')}${chip('checkbox','fall','1','手放した服も表示',filt.all)}</div>
  <div class="grid" id="grid">${gridHtml()}</div>
- <h2 class="mt" style="padding-top:20px">データの保管</h2><p>服と写真は、この端末のブラウザにだけ保存されます。ブラウザのデータを消すと失われるので、ときどき書き出してください。</p>
+ <h2 class="mt" style="padding-top:20px">データの保管</h2>${syncHtml()}<p>${user?'服と写真は、この端末とあなたのFirebaseに保存されます。':'服と写真は、この端末のブラウザにだけ保存されます。ブラウザのデータを消すと失われるので、ときどき書き出してください。'}</p>
  <div class="row mt">${dl?'<button data-do="export">書き出す</button>':''}<button data-do="pickRestore">復元する</button>${items.some(i=>i.sample)?'<button class="del" data-do="clearSample">サンプルの服を消す</button>':''}</div>${dl?'':'<p class="sub mt">この画面では書き出しを使えません。</p>'}</div>`;
 }
 function drawPack(){
@@ -170,7 +189,7 @@ function setup(){wx=trip.wx;const t=trip,num=(id,l,v,a)=>`<div><label class="f" 
 const readDays=()=>[...document.querySelectorAll('.dr')].map((r,i)=>{const v=n=>r.querySelector(`[name=${n}]`),n=k=>v(k).value===''?undefined:+v(k).value;return{scene:v('scene').value,rain:v('rain').checked,hi:n('hi'),lo:n('lo'),fc:r.querySelector('.fc').dataset.fc,locks:(trip.days[i]||{}).locks||{}}});
 
 function editItem(it,isNew){form={...it,isNew};
- open(`<form class="in" id="itemform"><h2>${isNew?'服を登録':'服を編集'}${queue.length?`（残り${queue.length}枚）`:''}</h2><div class="row mt"><div style="width:120px" id="fp">${pic(form)}</div><button type="button" data-do="photo">${it.photo?'写真を替える':'写真を選ぶ'}</button></div>
+ open(`<form class="in" id="itemform"><h2>${isNew?'服を登録':'服を編集'}${queue.length?`（残り${queue.length}枚）`:''}</h2><div class="row mt"><div style="width:120px" id="fp">${pic(form)}</div><button type="button" data-do="photo">${it.photo?'写真を替える':'写真を選ぶ'}</button></div>${urlBox()}
  <fieldset><legend>種類（必須）</legend><div class="chips">${Object.entries(E.CATS).map(([k,v])=>chip('radio','cat',k,v,!it.fresh&&it.cat===k)).join('')}</div></fieldset>
  <fieldset><legend>色（必須）</legend>${it.guess?'<p class="sub">写真の中央から推測しました。違えば直してください。</p>':''}<div class="chips">${E.COLORS.map(c=>chip('radio','color',c.id,c.name,(!it.fresh||it.guess)&&it.color===c.id,c.hex)).join('')}</div></fieldset>
  <fieldset><legend>暖かさ（必須）</legend><div class="chips">${WARM.map((w,i)=>chip('radio','warmth',i+1,`${i+1} ${w}`,!it.fresh&&it.warmth===i+1)).join('')}</div></fieldset>
@@ -183,7 +202,21 @@ function editItem(it,isNew){form={...it,isNew};
 const blank=()=>({id:uid(),name:'',cat:'top',color:'white',warmth:3,scenes:[],traits:[],tags:[],weight:0,status:'ok',photo:'',fresh:true});
 async function shrink(file){const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,im.naturalWidth*k|0);c.height=Math.max(1,im.naturalHeight*k|0);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
  const w=Math.max(1,c.width*.3|0),h=Math.max(1,c.height*.3|0),p=g.getImageData(c.width*.35|0,c.height*.35|0,w,h).data,s=[0,0,0];for(let i=0;i<p.length;i+=4)for(let j=0;j<3;j++)s[j]+=p[i+j];const m=s.map(v=>v/(p.length/4));
- let best='white',bd=1e9;for(const q of E.COLORS){const d=[1,3,5].reduce((n,o,j)=>n+(parseInt(q.hex.slice(o,o+2),16)-m[j])**2,0);if(d<bd){bd=d;best=q.id}}return{photo:c.toDataURL('image/jpeg',.8),color:best}}finally{URL.revokeObjectURL(url)}}
+ let best='white',bd=1e9;for(const q of E.COLORS){const d=[1,3,5].reduce((n,o,j)=>n+(parseInt(q.hex.slice(o,o+2),16)-m[j])**2,0);if(d<bd){bd=d;best=q.id}}let ph,ql=.8;do{ph=c.toDataURL('image/jpeg',ql);ql-=.15}while(ph.length>500000&&ql>.2);return{photo:ph,color:best}}finally{URL.revokeObjectURL(url)}}
+const urlBox=()=>`<div class="mt"><label class="f" for="purl">画像のURLから取り込む</label><div class="row" style="flex-wrap:nowrap"><input id="purl" type="url" inputmode="url" autocomplete="off" placeholder="https://"><button type="button" data-do="url" style="flex:none">取り込む</button></div><p id="purlmsg" role="status" class="sub">画像を長押しして「画像アドレスをコピー」したものを貼り付けます。</p><button type="button" id="relay" data-do="relay" hidden>中継サービスで取り込む</button></div>`;
+async function loadUrl(b,relay){const box=$('#purl'),msg=$('#purlmsg'),say=t=>{if(msg.isConnected)msg.textContent=t};let u;
+ try{u=new URL(box.value.trim());if(!/^https?:$/.test(u.protocol))throw 0;u.protocol='https:'}catch{say('https:// から始まる画像のURLを入れてください。');return}
+ $('#relay').hidden=true;b.disabled=true;say('画像を取り込んでいます。');const a=new AbortController(),tm=setTimeout(()=>a.abort(),20000);let page=false;
+ try{const r=await fetch(relay?'https://wsrv.nl/?url='+encodeURIComponent(u.href)+'&w=640&h=640&fit=inside&we&output=jpg&bg=white':u.href,{signal:a.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!r.ok)throw 0;const f=await r.blob();if(/^text\/html/.test(f.type)){page=true;throw 0}
+  const p=await shrink(f);if(!box.isConnected)return;
+  if(form&&$('#itemform')){form.photo=p.photo;$('#fp').innerHTML=pic(form);say('写真を取り込みました。')}else editItem({...blank(),...p,guess:true},true)}
+ catch{if(!box.isConnected)return;if(page)say('これはWebページのURLです。画像を長押しして、画像だけのURLをコピーしてください。');
+  else if(relay)say('取り込めませんでした。画像を端末に保存して、写真として選んでください。');
+  else{say('このサイトからは直接取り込めません。中継サービス wsrv.nl を使うと取り込めることがあります。その場合、画像のURLが wsrv.nl に伝わります。');$('#relay').hidden=false}}
+ finally{clearTimeout(tm);b.disabled=false}}
+document.addEventListener('input',e=>{if(e.target.id==='purl')$('#relay').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='purl'&&!e.isComposing){e.preventDefault();$('[data-do=url]').click()}});
 async function nextPhoto(){const f=queue.shift();if(!f){sheet.close();draw();return}try{const r=await shrink(f);editItem({...blank(),...r,guess:true},true)}catch{toast('読み込めない写真がありました。JPEGかPNGで試してください');nextPhoto()}}
 // 使えなくなった服を提案から外す
 function dropFromPlan(id){if(!trip.plan)return;trip.plan=trip.plan.map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v===id?null:v])));trip.days.forEach(d=>{for(const k in d.locks||{})if(d.locks[k]===id)delete d.locks[k]});saveTrip()}
@@ -203,18 +236,25 @@ function normTrip(t){const b=newTrip();if(!t||typeof t!=='object')return b;const
  days:(Array.isArray(t.days)?t.days:[]).slice(0,15).map(d=>({scene:E.SCENES[d?.scene]?d.scene:'walk',rain:!!d?.rain,fc:String(d?.fc||'').slice(0,60),hi:d?.hi==null?undefined:n(d.hi,undefined,-30,45),lo:d?.lo==null?undefined:n(d.lo,undefined,-30,45),locks:Object.fromEntries(Object.entries(d?.locks||{}).filter(([k,v])=>E.CATS[k]&&ids.has(v)))})),
  plan:Array.isArray(t.plan)&&t.plan.length===nights+1?t.plan.map(o=>Object.fromEntries(E.SLOTS.map(k=>[k,ids.has(o?.[k])?o[k]:null]))):null,
  checks:t.checks&&typeof t.checks==='object'?{...t.checks}:{},extras:Array.isArray(t.extras)?t.extras.slice(0,100).map(x=>({id:String(x?.id||uid()),name:String(x?.name||'').slice(0,40),g:n(x?.g,0,0,20000),per:['set','rain'].includes(x?.per)?x.per:''})):b.extras}}
-const replaceAll=()=>store.write((a,k)=>{a.clear();items.forEach(i=>a.put(i));k.put(trip,'trip')});
+const replaceAll=()=>{const ids=new Set(items.map(i=>i.id));
+ for(const[id,i]of known)if(!ids.has(id)&&!i.sample)sync.mark(id,after(i));
+ for(const i of items)if(known.get(i.id)!==i){i.updatedAt=Math.max(after(i),after(known.get(i.id)),(host.meta.tombs[i.id]||0)+1);if(!i.sample)sync.mark(i.id)}
+ known=new Map(items.map(i=>[i.id,i]));trip.updatedAt=after(trip);sync.mark('_trip');
+ return store.write((a,k)=>{a.clear();items.forEach(i=>a.put(i));k.put(trip,'trip');k.put(host.meta,'sync')})};
 
 const act={
+ async login(){try{await fb.signIn()}catch(e){if(!/popup-closed|cancelled-popup/.test(e?.code||''))toast(e?.code==='auth/unauthorized-domain'?'Firebaseの承認済みドメインに、このページの追加が必要です':'ログインできませんでした')}},
+ async logout(){await fb.signOut();toast('ログアウトしました。この端末の服は残っています')},
+ url(b){loadUrl(b,false)},relay(b){loadUrl(b,true)},
  wx:getWx,
- add(){form=null;open('<div class="in"><h2>服を追加</h2><p>写真は複数まとめて選べます。1枚ずつタグを付けて保存します。</p><div class="foot"><button data-do="close">閉じる</button><button data-do="noPhoto">写真なし</button><button class="pri" data-do="pick">写真を選ぶ</button></div></div>')},
+ add(){form=null;open('<div class="in"><h2>服を追加</h2><p>写真は複数まとめて選べます。1枚ずつタグを付けて保存します。</p>'+urlBox()+'<div class="foot"><button data-do="close">閉じる</button><button data-do="noPhoto">写真なし</button><button class="pri" data-do="pick">写真を選ぶ</button></div></div>')},
  pick(){form=null;$('#photos').click()},photo(){$('#photos').click()},noPhoto(){queue=[];editItem(blank(),true)},skip(){nextPhoto()},close(){queue=[];sheet.close()},setup,
  sample(){items=SAMPLE.map(([name,cat,color,warmth,scenes=[],traits=[]])=>({...blank(),name,cat,color,warmth,scenes,traits,fresh:undefined,sample:true}));trip=newTrip();dayObj(3);trip.days[1].scene='neat';trip.days[2].rain=true;repropose();replaceAll();draw(true)},
  clearSample(){const old=items,ot=structuredClone(trip);items=items.filter(i=>!i.sample);old.filter(i=>i.sample).forEach(i=>dropFromPlan(i.id));if(!items.length)trip.plan=null;replaceAll();draw(true);toast('サンプルの服を消しました',()=>{items=old;trip=ot;replaceAll()})},
  go(){if(!items.some(i=>i.status==='ok'))return toast('使える服がありません');repropose(!!trip.plan);draw()},
  unlock(){trip.days.forEach(d=>d.locks={});saveTrip();draw()},
  lock(b){const i=+b.dataset.day,k=b.dataset.k,d=dayObj(i),id=trip.plan[i][k];if(d.locks[k]===id)delete d.locks[k];else d.locks[k]=id;saveTrip();sheet.close();draw()},
- delItem(){const it=byId(form.id),ot=structuredClone(trip);items=items.filter(i=>i!==it);dropFromPlan(it.id);store.write(a=>a.delete(it.id));sheet.close();draw();toast(`「${it.name}」を削除しました`,()=>{items.push(it);trip=ot;saveItem(it);saveTrip()})},
+ delItem(){const it=byId(form.id),ot=structuredClone(trip);if(!it){sheet.close();return}items=items.filter(i=>i!==it);dropFromPlan(it.id);removeItem(it);sheet.close();draw();toast(`「${it.name}」を削除しました`,()=>{items.push(it);trip=ot;saveItem(it);saveTrip()})},
  delEx(b){const old=trip.extras;trip.extras=old.filter(x=>x.id!==b.dataset.id);saveTrip();draw();toast('持ち物を削除しました',()=>{trip.extras=old;saveTrip()})},
  undo(){if(undo)undo();undo=null;$('#toast').hidden=true;draw()},
  pickRestore(){$('#restore').click()},
@@ -247,11 +287,11 @@ document.addEventListener('submit',e=>{e.preventDefault();
  else if(e.target.id==='itemform'){const f=new FormData(e.target),miss=[['cat','種類'],['color','色'],['warmth','暖かさ']].filter(([k])=>!f.get(k)).map(x=>x[1]);if(miss.length){$('#err').textContent=miss.join('と')+'を選んでください';return}
   const{isNew,fresh,guess,...base}=form,cat=f.get('cat'),color=f.get('color');
   const it={...base,cat,color,warmth:+f.get('warmth'),name:$('#iname').value.trim()||C[color].name+'の'+E.CATS[cat],weight:Math.max(0,+$('#iw').value||0),scenes:f.getAll('scenes'),traits:f.getAll('traits'),tags:[...new Set($('#itags').value.split(/[、,，\s]+/).filter(Boolean))],status:f.get('status')||'ok'};
-  const old=byId(it.id);if(isNew)items.push(it);else items=items.map(i=>i.id===it.id?it:i);saveItem(it);
+  const old=byId(it.id);if(old)items=items.map(i=>i===old?it:i);else items.push(it);saveItem(it);
   if(old&&(it.status!=='ok'||it.cat!==old.cat))dropFromPlan(it.id);
   if(queue.length)nextPhoto();else{sheet.close();draw();toast('保存しました')}}});
 sheet.addEventListener('close',()=>{if(sheet.open)return;queue=[];form=null;sheet.innerHTML=''});
-(async()=>{saved=await store.open();if(saved)try{const r=await store.all();items=r.items.map(normalize).filter(Boolean);trip=normTrip(r.trip)}catch{saved=false}draw();
+(async()=>{saved=await store.open();if(saved)try{const r=await store.all();items=r.items.map(normalize).filter(Boolean);trip=normTrip(r.trip);trip.updatedAt=+r.trip?.updatedAt||0;if(r.sync)host.meta={...Sync.emptyMeta(),...r.sync};known=new Map(items.map(i=>[i.id,i]))}catch{saved=false}draw();startFirebase();
  try{dl=window.claude?.use?await window.claude.use('downloads'):{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};if(dl&&tab==='closet'&&!sheet.open)draw()}catch{}})();
 }
 </script></body></html>

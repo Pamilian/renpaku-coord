@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 自分の Google アカウントだけが、自分の領域を読み書きできる
+    match /users/{uid}/recs/{id} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'ここに自分のGmailアドレス';
+    }
+  }
+}
