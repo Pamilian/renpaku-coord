@@ -11,6 +11,7 @@
   const SLOTS = ['top', 'bottom', 'one', 'outer', 'shoes'];
   const SCENES = { walk: '街歩き', neat: 'きれいめ', active: 'アクティブ', relax: 'くつろぎ' };
   const TRAITS = { rain: '雨OK', nowrinkle: 'シワになりにくい', bulky: 'かさばる' };
+  const SLEEVES = { short: '半袖', mid: '七分丈', long: '長袖' };
   const DEFAULT_G = {
     top: [120, 180, 280, 420, 600], bottom: [250, 350, 480, 600, 750], one: [250, 350, 500, 700, 900],
     outer: [150, 350, 650, 1000, 1500], shoes: [350, 600, 750, 950, 1200]
@@ -37,9 +38,21 @@
     });
   }
 
+  // 袖の長さと最高気温の相性。寒い日の半袖は、ほかに着る服があれば選ばない
+  const sleeved = cat => cat === 'top' || cat === 'one';
+  const chilly = (it, d) => it.sleeve === 'short' && d.hi <= 15 || it.sleeve === 'mid' && d.hi <= 9;
+  function sleeveCost(it, d) {
+    if (!sleeved(it.cat)) return 0;
+    if (it.sleeve === 'short') return d.hi <= 15 ? 100 : d.hi <= 19 ? 15 : 0;
+    if (it.sleeve === 'mid') return d.hi <= 9 ? 50 : d.hi <= 14 ? 8 : d.hi >= 31 ? 3 : 0;
+    return it.sleeve === 'long' && d.hi >= 28 ? 10 : 0;
+  }
+  // 洗濯できない服は、洗濯した後も着た回数を引き継ぐ
+  const segOf = (it, d) => it && it.washable === false ? 0 : d.seg;
+
   function fit(it, d) {
     const n = d.need || needs(d);
-    let c = 0;
+    let c = sleeveCost(it, d);
     const want = it.cat === 'one' ? n.top : it.cat === 'shoes' ? 0 : n[it.cat];
     if (it.cat === 'outer' && !want) c += 14 + it.warmth * 3;
     else if (want) { const g = it.warmth - want; c += g < 0 ? g * g * 5 : g * g * 3.5; }
@@ -69,7 +82,7 @@
         if (!it) continue;
         list.push(it);
         c += x.fits[i].get(it.id);
-        const key = it.id + '|' + d.seg;
+        const key = it.id + '|' + segOf(it, d);
         used.set(key, (used.get(key) || 0) + 1);
         if (!i) first.add(it.id);
       }
@@ -215,11 +228,13 @@
       if (m.length) out.push(`${listDays(m)}の${CATS[k]}がありません`);
     }
     const uses = new Map();
-    plan.forEach((o, i) => ['top', 'one', 'bottom'].forEach(k => { if (o[k]) { const q = k + '|' + o[k] + '|' + x.days[i].seg; uses.set(q, (uses.get(q) || 0) + 1); } }));
+    plan.forEach((o, i) => ['top', 'one', 'bottom'].forEach(k => { if (o[k]) { const q = k + '|' + o[k] + '|' + segOf(x.by.get(o[k]), x.days[i]); uses.set(q, (uses.get(q) || 0) + 1); } }));
     let t = 0, b = 0;
     for (const [q, n] of uses) { const k = q.split('|')[0]; if (k === 'bottom') b += Math.ceil(n / 3) - 1; else t += n - 1; }
     if (t) out.push(`トップスがあと${t}着あると、毎日着替えられます`);
     if (b) out.push(`ボトムスがあと${b}着あると、無理なく着回せます`);
+    const bare = miss((o, d) => ['top', 'one'].some(k => { const a = x.by.get(o[k]); return a && chilly(a, d); }));
+    if (bare.length) out.push(`${listDays(bare)}は寒いのに袖が短めです。長袖の服があると安心です`);
     const cold = miss((o, d) => d.need.outer && !o.outer);
     if (cold.length) out.push(`${listDays(cold)}は冷えるので、羽織りがほしいところです`);
     const thin = miss((o, d) => { const a = x.by.get(o.outer); return d.need.outer && a && a.warmth < d.need.outer - 1; });
@@ -267,6 +282,6 @@
     return { at: String(json.mkdate).slice(0, 16), days };
   }
 
-  const api = { CITIES, parseForecast, COLORS, CATS, SLOTS, SCENES, TRAITS, weightOf, needs, expand, propose, alternatives, swap, luggage, warnings, sets };
+  const api = { CITIES, parseForecast, COLORS, CATS, SLOTS, SCENES, TRAITS, SLEEVES, sleeved, weightOf, needs, expand, propose, alternatives, swap, luggage, warnings, sets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
