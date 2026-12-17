@@ -33,12 +33,14 @@
   // 旅行条件を日ごとに展開する
   function expand(trip) {
     const n = trip.nights + 1;
+    let seg = 0; // それまでに夜の洗濯をした回数
     return Array.from({ length: n }, (_, i) => {
-      const d = (trip.days || [])[i] || {};
+      const d = (trip.days || [])[i] || {}, now = seg, wash = i < n - 1 && (!!d.wash || trip.laundry === i + 1);
+      if (wash) seg++;
       const hi = d.hi ?? trip.hi, lo = Math.min(d.lo ?? trip.lo, hi);
       return { hi, lo, rain: !!d.rain, scene: d.scene || 'walk', locks: d.locks || {},
         heat: hi <= HEAT.max && (d.heat ?? (trip.heat !== false && hi <= HEAT.at)),
-        seg: trip.laundry > 0 && i >= trip.laundry ? 1 : 0 };
+        wash, seg: now };
     });
   }
 
@@ -79,7 +81,7 @@
 
   function cost(plan, x) {
     let c = 0;
-    const s = x.style, used = new Map(), first = new Set(), pairs = new Map();
+    const s = x.style, used = new Map(), first = new Set(), born = new Map(), pairs = new Map();
     plan.forEach((o, i) => {
       const d = x.days[i], list = [];
       for (const k of SLOTS) {
@@ -90,6 +92,7 @@
         const key = it.id + '|' + segOf(it, d);
         used.set(key, (used.get(key) || 0) + 1);
         if (!i) first.add(it.id);
+        if (!born.has(it.id)) born.set(it.id, d.seg);
       }
       if (!o.one) { if (!o.top) c += 200; if (!o.bottom) c += 200; }
       if (!o.shoes) c += 200;
@@ -104,7 +107,8 @@
       pairs.set(p, (pairs.get(p) || 0) + 1);
       const prev = plan[i - 1];
       if (prev) {
-        if (o.top && o.top === prev.top || o.one && o.one === prev.one) c += 30;
+        const same = o.top && o.top === prev.top ? o.top : o.one && o.one === prev.one ? o.one : null;
+        if (same) c += segOf(x.by.get(same), d) > segOf(x.by.get(same), x.days[i - 1]) ? 6 : 30;
         if (o.bottom && o.bottom === prev.bottom) c += 3 * s;
         if (o.outer && o.outer === prev.outer) c += 1.5 * s;
       }
@@ -122,6 +126,8 @@
       seen.add(id);
       if (!first.has(id) && !x.pins.has(id)) {
         c += weightOf(it) / 1000 * (4 + 30 * (1 - s)) + 1.5 * (1 - s);
+        // 洗濯した後は、新しい服を足すより、洗った服の使い回しを優先する
+        if (lim && born.get(id) > 0) c += 14 - 6 * s;
         if ((it.traits || []).includes('bulky')) c += 8 * (1 - s) + 2;
       }
     }
@@ -199,6 +205,14 @@
     return win;
   }
 
+  // 前に着て、洗濯した後にもう一度着る服か
+  function reused(items, trip, plan, i, slot) {
+    const D = expand(trip), it = items.find(t => t.id === plan[i][slot]);
+    if (!it || !LIMIT[it.cat] || it.washable === false) return false;
+    for (let j = i - 1; j >= 0; j--) if (plan[j][slot] === it.id) return D[j].seg < D[i].seg;
+    return false;
+  }
+
   // 差し替え候補を、その日だけ替えた場合に良い順で返す
   function alternatives(items, trip, plan, i, slot) {
     const x = context(items, trip);
@@ -251,16 +265,21 @@
     return out;
   }
 
+  // 洗濯と洗濯の間でいちばん多く使う枚数。洗濯するなら乾かす間の1枚を足す
+  function packs(days) {
+    const m = new Map();
+    days.forEach(d => m.set(d.seg, (m.get(d.seg) || 0) + 1));
+    return m.size > 1 ? Math.min(days.length, Math.max(...m.values()) + 1) : days.length;
+  }
   // 下着・靴下の必要組数(着ていく分を含む)
   function sets(trip) {
-    const n = trip.nights + 1, k = trip.laundry;
-    return k > 0 && k < n ? Math.min(n, Math.max(k, n - k) + 1) : n;
+    return packs(expand(trip));
   }
 
   // 荷物に入れるヒートテックの枚数。1日目に着ていく分は除き、洗濯する旅行では乾かす間の1枚を足す
   function heats(trip) {
-    const D = expand(trip), n = k => D.filter(d => d.heat && d.seg === k).length, a = n(0), b = n(1);
-    return (b ? Math.min(a + b, Math.max(a, b) + 1) : a) - (D[0].heat ? 1 : 0);
+    const D = expand(trip);
+    return packs(D.filter(d => d.heat)) - (D[0].heat ? 1 : 0);
   }
 
   // クジラ週間天気API の対応都市(API の一覧と同じ並び)。一覧の ID は鹿児島と奄美が重複しているため、都市名で呼ぶ
@@ -293,6 +312,6 @@
     return { at: String(json.mkdate).slice(0, 16), days };
   }
 
-  const api = { CITIES, parseForecast, COLORS, CATS, SLOTS, SCENES, TRAITS, SLEEVES, sleeved, sleeveCost, weightOf, needs, expand, propose, alternatives, swap, luggage, warnings, sets, heats, HEAT };
+  const api = { CITIES, parseForecast, COLORS, CATS, SLOTS, SCENES, TRAITS, SLEEVES, sleeved, sleeveCost, weightOf, needs, expand, propose, reused, alternatives, swap, luggage, warnings, sets, heats, HEAT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
