@@ -11,7 +11,7 @@
   const SLOTS = ['top', 'bottom', 'one', 'outer', 'shoes'];
   const SCENES = { walk: '街歩き', neat: 'きれいめ', active: 'アクティブ', relax: 'くつろぎ' };
   const TRAITS = { rain: '雨OK', nowrinkle: 'シワになりにくい', bulky: 'かさばる' };
-  const SLEEVES = { short: '半袖', mid: '七分丈', long: '長袖' };
+  const SLEEVES = { short: '半袖', long: '長袖', none: '袖無し', mid: '七分丈' };
   const DEFAULT_G = {
     top: [120, 180, 280, 420, 600], bottom: [250, 350, 480, 600, 750], one: [250, 350, 500, 700, 900],
     outer: [150, 350, 650, 1000, 1500], shoes: [350, 600, 750, 950, 1200]
@@ -38,11 +38,12 @@
     });
   }
 
-  // 袖の長さと最高気温の相性。寒い日の半袖は、ほかに着る服があれば選ばない
+  // 袖の長さと最高気温の相性。寒い日の半袖や袖無しは、ほかに着る服があれば選ばない
   const sleeved = cat => cat === 'top' || cat === 'one';
-  const chilly = (it, d) => it.sleeve === 'short' && d.hi <= 15 || it.sleeve === 'mid' && d.hi <= 9;
+  const chilly = (it, d) => it.sleeve === 'none' && d.hi <= 19 || it.sleeve === 'short' && d.hi <= 15 || it.sleeve === 'mid' && d.hi <= 9;
   function sleeveCost(it, d) {
     if (!sleeved(it.cat)) return 0;
+    if (it.sleeve === 'none') return d.hi <= 15 ? 130 : d.hi <= 19 ? 60 : d.hi <= 23 ? 10 : 0;
     if (it.sleeve === 'short') return d.hi <= 15 ? 100 : d.hi <= 19 ? 15 : 0;
     if (it.sleeve === 'mid') return d.hi <= 9 ? 50 : d.hi <= 14 ? 8 : d.hi >= 31 ? 3 : 0;
     return it.sleeve === 'long' && d.hi >= 28 ? 10 : 0;
@@ -234,7 +235,7 @@
     if (t) out.push(`トップスがあと${t}着あると、毎日着替えられます`);
     if (b) out.push(`ボトムスがあと${b}着あると、無理なく着回せます`);
     const bare = miss((o, d) => ['top', 'one'].some(k => { const a = x.by.get(o[k]); return a && chilly(a, d); }));
-    if (bare.length) out.push(`${listDays(bare)}は寒いのに袖が短めです。長袖の服があると安心です`);
+    if (bare.length) out.push(`${listDays(bare)}は気温のわりに袖が短めです。長袖の服があると安心です`);
     const cold = miss((o, d) => d.need.outer && !o.outer);
     if (cold.length) out.push(`${listDays(cold)}は冷えるので、羽織りがほしいところです`);
     const thin = miss((o, d) => { const a = x.by.get(o.outer); return d.need.outer && a && a.warmth < d.need.outer - 1; });

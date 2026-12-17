@@ -74,7 +74,7 @@ fieldset{border:0;padding:0;margin:18px 0 0}legend,label.f{font-weight:700;paddi
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" hidden><span></span><button data-do="undo">元に戻す</button></div>
 <input id="photos" type="file" accept="image/*" multiple hidden><input id="restore" type="file" accept=".json,application/json" hidden>
-<script src="engine.js?v=399f1869"></script><script src="sync.js?v=f61093eb"></script><script src="firebase-config.js?v=157ffe14"></script>
+<script src="engine.js?v=522fa113"></script><script src="sync.js?v=f61093eb"></script><script src="firebase-config.js?v=157ffe14"></script>
 <script>
 {
 const E=window.Engine,$=s=>document.querySelector(s),view=$('#view'),sheet=$('#sheet');
@@ -159,7 +159,7 @@ function drawCloset(){
  <div class="chips scroll mt">${chip('radio','fcat','','すべて',!filt.cat)}${Object.entries(E.CATS).map(([k,v])=>chip('radio','fcat',k,v,filt.cat===k)).join('')}</div>
  <div class="chips scroll">${chip('radio','fcol','','全色',!filt.color)}${E.COLORS.filter(c=>used.has(c.id)).map(c=>chip('radio','fcol',c.id,c.name,filt.color===c.id,c.hex)).join('')}</div>
  <div class="chips scroll">${[...new Set(tags)].map(t=>chip('checkbox','ftag',t,t,filt.tags.includes(t))).join('')}${chip('checkbox','fall','1','手放した服も表示',filt.all)}</div>
- ${items.length?`<div class="${noSl?'warn':'mt'}">${noSl?`<p>袖の長さが未設定の服が${noSl}着あります。設定すると、寒い日に半袖を提案しなくなります。</p>`:''}<button ${noSl?'class="mt"':''} data-do="bulk">袖と洗濯をまとめて設定</button></div>`:''}
+ ${items.length?`<div class="${noSl?'warn':'mt'}">${noSl?`<p>袖の長さが未設定の服が${noSl}着あります。設定すると、寒い日に半袖や袖無しを提案しなくなります。</p>`:''}<button ${noSl?'class="mt"':''} data-do="bulk">袖と洗濯をまとめて設定</button></div>`:''}
  <div class="grid" id="grid">${gridHtml()}</div>
  <h2 class="mt" style="padding-top:20px">データの保管</h2>${syncHtml()}<p>${user?'服と写真は、この端末とあなたのFirebaseに保存されます。':'服と写真は、この端末のブラウザにだけ保存されます。ブラウザのデータを消すと失われるので、ときどき書き出してください。'}</p>
  <div class="row mt">${dl?'<button data-do="export">書き出す</button>':''}<button data-do="pickRestore">復元する</button>${items.some(i=>i.sample)?'<button class="del" data-do="clearSample">サンプルの服を消す</button>':''}</div>${dl?'':'<p class="sub mt">この画面では書き出しを使えません。</p>'}</div>`;
@@ -203,7 +203,7 @@ function editItem(it,isNew){form={...it,isNew};
  <fieldset><legend>種類（必須）</legend><div class="chips">${Object.entries(E.CATS).map(([k,v])=>chip('radio','cat',k,v,!it.fresh&&it.cat===k)).join('')}</div></fieldset>
  <fieldset><legend>色（必須）</legend>${it.guess?'<p class="sub">写真の中央から推測しました。違えば直してください。</p>':''}<div class="chips">${E.COLORS.map(c=>chip('radio','color',c.id,c.name,(!it.fresh||it.guess)&&it.color===c.id,c.hex)).join('')}</div></fieldset>
  <fieldset><legend>暖かさ（必須）</legend><div class="chips">${WARM.map((w,i)=>chip('radio','warmth',i+1,`${i+1} ${w}`,!it.fresh&&it.warmth===i+1)).join('')}</div></fieldset>
- <fieldset id="slv" ${it.fresh||!E.sleeved(it.cat)?'hidden':''}><legend>袖の長さ${isNew?'（必須）':''}</legend><p class="sub">ノースリーブは半袖を選んでください。</p><div class="chips">${Object.entries(E.SLEEVES).map(([k,v])=>chip('radio','sleeve',k,v,it.sleeve===k)).join('')}</div></fieldset>
+ <fieldset id="slv" ${it.fresh||!E.sleeved(it.cat)?'hidden':''}><legend>袖の長さ${isNew?'（必須）':''}</legend><div class="chips">${Object.entries(E.SLEEVES).map(([k,v])=>chip('radio','sleeve',k,v,it.sleeve===k)).join('')}</div></fieldset>
  <fieldset><legend>旅行中の洗濯</legend><p class="sub">洗濯OKの服は、洗濯した次の日からまた着る候補になります。</p><div class="chips">${chip('radio','washable','1','洗濯OK',it.washable!==false)}${chip('radio','washable','0','洗濯NG',it.washable===false)}</div></fieldset>
  <div class="two mt"><div><label class="f" for="iname">名前</label><input id="iname" maxlength="40" placeholder="空欄なら自動" value="${esc(it.name)}"></div><div><label class="f" for="iw">重さ（g）</label><input id="iw" type="number" inputmode="numeric" min="0" max="10000" placeholder="空欄なら目安" value="${it.weight||''}"></div></div>
  <fieldset><legend>合う場面</legend><p class="sub">選ばなければ、どの場面でも使います。</p><div class="chips">${Object.entries(E.SCENES).map(([k,v])=>chip('checkbox','scenes',k,v,it.scenes.includes(k))).join('')}</div></fieldset>
