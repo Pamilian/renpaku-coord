@@ -21,10 +21,13 @@
 
   const weightOf = it => it.weight > 0 ? it.weight : DEFAULT_G[it.cat][it.warmth - 1];
   const step = (v, t) => { let i = 0; while (i < t.length && v < t[i]) i++; return i; };
+  // 暑がりに合わせ、標準より約2℃低い気温で1段階薄い服にする。
+  // ヒートテックを着る日は、トップスとワンピースの暖かさだけ体感を足して判定する
+  const HEAT = { at: 13, max: 20, add: 3 };
   const needs = d => ({
-    top: 1 + step(d.hi, [27, 22, 16, 9]),
-    bottom: 1 + step(d.hi, [28, 20, 12, 5]),
-    outer: d.lo >= 21 ? 0 : 2 + step(d.lo, [14, 8, 3])
+    top: 1 + step(d.hi + (d.heat ? HEAT.add : 0), [25, 20, 14, 7]),
+    bottom: 1 + step(d.hi, [26, 18, 10, 3]),
+    outer: d.lo >= 21 ? 0 : 2 + step(d.lo, [12, 6, 1])
   });
 
   // 旅行条件を日ごとに展開する
@@ -34,19 +37,20 @@
       const d = (trip.days || [])[i] || {};
       const hi = d.hi ?? trip.hi, lo = Math.min(d.lo ?? trip.lo, hi);
       return { hi, lo, rain: !!d.rain, scene: d.scene || 'walk', locks: d.locks || {},
+        heat: hi <= HEAT.max && (d.heat ?? (trip.heat !== false && hi <= HEAT.at)),
         seg: trip.laundry > 0 && i >= trip.laundry ? 1 : 0 };
     });
   }
 
   // 袖の長さと最高気温の相性。寒い日の半袖や袖無しは、ほかに着る服があれば選ばない
   const sleeved = cat => cat === 'top' || cat === 'one';
-  const chilly = (it, d) => it.sleeve === 'none' && d.hi <= 19 || it.sleeve === 'short' && d.hi <= 15 || it.sleeve === 'mid' && d.hi <= 9;
+  const chilly = (it, d) => it.sleeve === 'none' && d.hi <= 15 || it.sleeve === 'short' && d.hi <= 14 || it.sleeve === 'mid' && d.hi <= 9;
   function sleeveCost(it, d) {
     if (!sleeved(it.cat)) return 0;
-    if (it.sleeve === 'none') return d.hi <= 15 ? 130 : d.hi <= 19 ? 60 : d.hi <= 23 ? 10 : 0;
-    if (it.sleeve === 'short') return d.hi <= 15 ? 100 : d.hi <= 19 ? 15 : 0;
-    if (it.sleeve === 'mid') return d.hi <= 9 ? 50 : d.hi <= 14 ? 8 : d.hi >= 31 ? 3 : 0;
-    return it.sleeve === 'long' && d.hi >= 28 ? 10 : 0;
+    if (it.sleeve === 'none') return d.hi <= 15 ? 130 : d.hi <= 19 ? 15 : d.hi <= 23 ? 4 : 0;
+    if (it.sleeve === 'short') return d.hi <= 14 ? 100 : d.hi <= 15 ? 15 : d.hi <= 19 ? 4 : 0;
+    if (it.sleeve === 'mid') return d.hi <= 9 ? 90 : d.hi >= 31 ? 4 : 0;
+    return it.sleeve !== 'long' ? 0 : d.hi >= 28 ? 15 : d.hi >= 20 ? 4 : 0;
   }
   // 洗濯できない服は、洗濯した後も着た回数を引き継ぐ
   const segOf = (it, d) => it && it.washable === false ? 0 : d.seg;
@@ -253,6 +257,12 @@
     return k > 0 && k < n ? Math.min(n, Math.max(k, n - k) + 1) : n;
   }
 
+  // 荷物に入れるヒートテックの枚数。1日目に着ていく分は除き、洗濯する旅行では乾かす間の1枚を足す
+  function heats(trip) {
+    const D = expand(trip), n = k => D.filter(d => d.heat && d.seg === k).length, a = n(0), b = n(1);
+    return (b ? Math.min(a + b, Math.max(a, b) + 1) : a) - (D[0].heat ? 1 : 0);
+  }
+
   // クジラ週間天気API の対応都市(API の一覧と同じ並び)。一覧の ID は鹿児島と奄美が重複しているため、都市名で呼ぶ
   const CITIES = ['釧路', '旭川', '札幌', '青森', '秋田', '仙台', '新潟', '金沢', '東京', '宇都宮', '長野', '名古屋', '大阪', '高松', '松江', '広島', '高知', '福岡', '鹿児島', '奄美', '那覇', '石垣'];
   // API の JSON を { at, days: { 'YYYY-MM-DD': { f, rain, hi, lo, near } } } に直す
@@ -283,6 +293,6 @@
     return { at: String(json.mkdate).slice(0, 16), days };
   }
 
-  const api = { CITIES, parseForecast, COLORS, CATS, SLOTS, SCENES, TRAITS, SLEEVES, sleeved, weightOf, needs, expand, propose, alternatives, swap, luggage, warnings, sets };
+  const api = { CITIES, parseForecast, COLORS, CATS, SLOTS, SCENES, TRAITS, SLEEVES, sleeved, sleeveCost, weightOf, needs, expand, propose, alternatives, swap, luggage, warnings, sets, heats, HEAT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
