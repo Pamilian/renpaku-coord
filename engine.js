@@ -54,7 +54,9 @@
     const by = new Map(ok.map(i => [i.id, i]));
     const days = expand(trip).map(d => ({ ...d, need: needs(d) }));
     const fits = days.map(d => new Map(ok.map(i => [i.id, fit(i, d)])));
-    return { ok, by, days, fits, style: Math.min(1, Math.max(0, (trip.balance ?? 50) / 100)) };
+    // 必ず詰める服。使えない状態の服は数えない
+    const pins = new Set((trip.pins || []).filter(id => by.has(id)));
+    return { ok, by, days, fits, pins, style: Math.min(1, Math.max(0, (trip.balance ?? 50) / 100)) };
   }
 
   function cost(plan, x) {
@@ -90,12 +92,17 @@
       }
     });
     const seen = new Set();
+    // 詰めると決めた服は、2日目以降に着て、1日目には着ない
+    for (const id of x.pins) {
+      if (first.has(id)) c += 60;
+      if (!plan.some((o, i) => i && SLOTS.some(k => o[k] === id))) c += 60;
+    }
     for (const [key, n] of used) {
       const id = key.split('|')[0], it = x.by.get(id), lim = LIMIT[it.cat];
       if (lim && n > lim) c += (n - lim) * 40;
       if (seen.has(id)) continue;
       seen.add(id);
-      if (!first.has(id)) {
+      if (!first.has(id) && !x.pins.has(id)) {
         c += weightOf(it) / 1000 * (4 + 30 * (1 - s)) + 1.5 * (1 - s);
         if ((it.traits || []).includes('bulky')) c += 8 * (1 - s) + 2;
       }
@@ -116,9 +123,11 @@
   function propose(items, trip, seed = 1) {
     const x = context(items, trip), R = rng(seed), CAP = 14;
     const locks = x.days.map(d => Object.fromEntries(Object.entries(d.locks).filter(([, id]) => x.by.has(id))));
-    const cand = x.days.map((d, i) => Object.fromEntries(SLOTS.map(k => [k,
-      x.ok.filter(t => t.cat === k).map(t => [t.id, x.fits[i].get(t.id) + R() * 2])
-        .sort((a, b) => a[1] - b[1]).slice(0, CAP).map(t => t[0])])));
+    const cand = x.days.map((d, i) => Object.fromEntries(SLOTS.map(k => {
+      const all = x.ok.filter(t => t.cat === k).map(t => [t.id, x.fits[i].get(t.id) + R() * 2])
+        .sort((a, b) => a[1] - b[1]).map(t => t[0]);
+      return [k, [...all.filter(id => x.pins.has(id)), ...all.filter(id => !x.pins.has(id)).slice(0, CAP)]];
+    })));
     const pick = a => a.length ? a[Math.floor(R() * Math.min(5, a.length))] : null;
 
     const descend = plan => {
@@ -187,13 +196,14 @@
     return n;
   }
 
-  function luggage(items, plan) {
+  function luggage(items, plan, pins = []) {
     const by = new Map(items.map(i => [i.id, i]));
     const ids = o => SLOTS.map(k => o[k]).filter(id => by.has(id));
-    const worn = new Set(plan.length ? ids(plan[0]) : []), all = new Set(plan.flatMap(ids));
+    const worn = new Set(plan.length ? ids(plan[0]) : []), used = new Set(plan.flatMap(ids));
+    const spare = pins.filter(id => by.has(id) && by.get(id).status === 'ok' && !used.has(id)), all = new Set([...used, ...spare]);
     const get = a => a.map(id => by.get(id)), sum = a => a.reduce((n, t) => n + weightOf(t), 0);
     const w = get([...worn]), p = get([...all].filter(id => !worn.has(id)));
-    return { worn: w, packed: p, wornG: sum(w), packedG: sum(p), estimated: p.some(t => !(t.weight > 0)) };
+    return { worn: w, packed: p, spare: get(spare), wornG: sum(w), packedG: sum(p), estimated: p.some(t => !(t.weight > 0)) };
   }
 
   function warnings(items, trip, plan) {
@@ -216,6 +226,8 @@
     if (thin.length) out.push(`${listDays(thin)}の羽織りは、気温のわりに薄めです`);
     const wet = miss((o, d) => { const a = x.by.get(o.shoes); return d.rain && a && !(a.traits || []).includes('rain'); });
     if (wet.length) out.push(`${listDays(wet)}は雨ですが、雨OKの靴ではありません`);
+    const spare = luggage(items, plan, trip.pins).spare;
+    if (spare.length) out.push(`${spare.map(t => `「${t.name}」`).join('')}は着る日がないので、予備として詰めます`);
     return out;
   }
 
