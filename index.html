@@ -42,7 +42,7 @@ nav button[aria-current=page]{color:var(--ink);border-top-color:var(--shell)}
 .slot span.n{display:block;margin-top:5px;overflow-wrap:anywhere}
 .slot b{font-size:13px}.lock .pic{outline:3px solid var(--ink);outline-offset:-3px}
 .pin{flex:none;min-width:76px;padding:8px 10px}.pin[aria-pressed=true]{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
-.pinc{position:relative;cursor:pointer}.pinc input{position:absolute;left:6px;top:6px}.pinc:has(:checked) .pic{outline:3px solid var(--ink);outline-offset:-3px}.pinc:focus-within{outline:3px solid light-dark(#2468d8,#8ab8ff);outline-offset:2px}
+.pinc select{margin-top:6px;padding:8px 6px}.pinc.lock select{background:var(--btn);color:var(--btnt);font-weight:700}
 .none{display:grid;place-items:center;border:2px dashed var(--line);background:none}
 .sub{color:var(--sub);font-size:14px}
 .warn{background:light-dark(#fde9e4,#43211a);border-radius:10px;padding:12px 14px;margin-top:16px}.warn ul{margin:0;padding-left:1.2em}
@@ -124,8 +124,11 @@ const chip=(type,name,val,label,on,dot)=>`<label class="chip"><input type="${typ
 const wet=()=>E.expand(trip).some(d=>d.rain);
 const extras=()=>trip.extras.filter(x=>x.per!=='rain'||wet()).map(x=>({...x,n:x.per==='set'?E.sets(trip)-1:1})).filter(x=>x.n>0);
 function total(){const L=E.luggage(items,trip.plan||[],trip.pins),ex=extras().reduce((n,x)=>n+x.g*x.n,0);return{...L,ex,sum:L.packedG+ex+trip.bag}}
-const pinned=id=>trip.pins.includes(id),pinCount=()=>items.filter(i=>i.status==='ok'&&pinned(i.id)).length;
-const pinBtn=()=>`<button data-do="pins">必ず詰める服を選ぶ${pinCount()?`（${pinCount()}着）`:''}</button>`;
+const pinned=id=>trip.pins.includes(id),wearLocks=()=>trip.days[0]?.locks||{},worn1=id=>Object.values(wearLocks()).includes(id),pinCount=()=>items.filter(i=>i.status==='ok'&&(pinned(i.id)||worn1(i.id))).length;
+// 着ていく服の固定は1日目の固定と同じもの。同じ種類は1着、ワンピースと上下は片方だけ
+const clash=(a,b)=>a===b||a==='one'&&(b==='top'||b==='bottom')||b==='one'&&(a==='top'||a==='bottom');
+function wear(it){const L=dayObj(0).locks;for(const k in L)if(clash(k,it.cat))delete L[k];L[it.cat]=it.id;trip.pins=trip.pins.filter(x=>x!==it.id)}
+const pinBtn=()=>`<button data-do="pins">固定する服を選ぶ${pinCount()?`（${pinCount()}着）`:''}</button>`;
 const weightBox=T=>{const lim=trip.limit*1000,o=T.sum-lim;return`<div class="kg">約${kg(T.sum)}<small>kg</small></div>${lim?`<p class="${o>0?'over':''}">${o>0?`上限${trip.limit}kgを${kg(o)}kg超えています`:`上限${trip.limit}kgまで、あと${kg(-o)}kg`}</p><div class="bar"><i style="width:${Math.min(100,T.sum/lim*100)}%"></i></div>`:''}`};
 function repropose(next){if(next)trip.seed=(trip.seed||1)+1;trip.plan=E.propose(items,trip,trip.seed);trip.checks={};saveTrip()}
 
@@ -161,13 +164,13 @@ function drawCloset(){
 function drawPack(){
  if(!trip.plan)return view.innerHTML='<div class="hero"><div class="in"><h1>持ち物</h1></div></div><div class="in"><p>コーデを提案すると、持ち物リストができます。</p><button class="pri mt" data-tab="trip">旅行へ</button></div>';
  const T=total(),row=(id,html,right)=>`<div class="pk ${trip.checks[id]?'done':''}"><label><input type="checkbox" data-check="${esc(id)}" ${trip.checks[id]?'checked':''}>${html}</label>${right}</div>`;
- const cl=t=>row(t.id,pic(t)+`<span>${esc(t.name)}</span>`,`<span class="sub">${t.weight>0?'':'約'}${E.weightOf(t)}g</span>`),pk=t=>row(t.id,pic(t)+`<span>${esc(t.name)}${T.spare.includes(t)?'（予備）':''}</span>`,`<span class="sub">${t.weight>0?'':'約'}${E.weightOf(t)}g</span><button class="pin" data-do="pin" data-id="${esc(t.id)}" aria-pressed="${pinned(t.id)}" aria-label="${esc(t.name)}を固定">${pinned(t.id)?'固定中':'固定'}</button>`);
+ const pk=(t,w)=>row(t.id,pic(t)+`<span>${esc(t.name)}${T.spare.includes(t)?'（予備）':''}</span>`,`<span class="sub">${t.weight>0?'':'約'}${E.weightOf(t)}g</span><button class="pin" data-do="${w?'wearFix':'pin'}" data-id="${esc(t.id)}" aria-pressed="${w?worn1(t.id):pinned(t.id)}" aria-label="${esc(t.name)}を固定">${(w?worn1(t.id):pinned(t.id))?'固定中':'固定'}</button>`);
  view.innerHTML=`<div class="hero"><div class="in"><h1>持ち物</h1><div class="mt" id="wb">${weightBox(T)}</div></div></div><div class="in">
- <h2>詰める服</h2><p class="sub">固定した服は、別の案にしても荷物に残ります。</p>${T.packed.map(pk).join('')||'<p>ありません。</p>'}<div class="mt">${pinBtn()}</div>
+ <h2>詰める服</h2><p class="sub">固定した服は、別の案にしても荷物に残ります。</p>${T.packed.map(t=>pk(t)).join('')||'<p>ありません。</p>'}<div class="mt">${pinBtn()}</div>
  <h2 class="mt">その他</h2><p class="sub">重さは目安です。右の数字で1つあたりの重さ(g)を直せます。</p>
  ${extras().map(x=>row(x.id,`<span>${esc(x.name)}${x.n>1||x.per==='set'?` ${x.n}組`:''}</span>`,`<input type="number" inputmode="numeric" min="0" max="20000" value="${x.g}" data-g="${esc(x.id)}" aria-label="${esc(x.name)}の重さ(g)"><button class="txt del" data-do="delEx" data-id="${esc(x.id)}" aria-label="${esc(x.name)}を削除">削除</button>`)).join('')}
  <form id="exform" class="row mt" style="flex-wrap:nowrap"><input id="exn" placeholder="持ち物を追加" aria-label="持ち物の名前" required maxlength="40"><input id="exg" type="number" inputmode="numeric" min="0" max="20000" placeholder="g" aria-label="重さ(g)" style="width:90px"><button class="pri" style="flex:none">追加</button></form>
- <h2 class="mt">着ていく服</h2><p class="sub">荷物の重さには含みません。</p>${T.worn.map(cl).join('')}</div>`;
+ <h2 class="mt">着ていく服</h2><p class="sub">荷物の重さには含みません。固定した服は、別の案にしても1日目に着ます。</p>${T.worn.map(t=>pk(t,1)).join('')}</div>`;
 }
 function draw(top){({trip:drawTrip,closet:drawCloset,pack:drawPack})[tab]();document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(top)view.scrollTop=0;if(!saved&&!$('#nosave'))view.insertAdjacentHTML('afterbegin','<div class="in warn" id="nosave">この画面では端末に保存できません。閉じると入力は消えます。</div>')}
 const open=h=>{sheet.innerHTML=h;if(!sheet.open)sheet.showModal();sheet.scrollTop=0};
@@ -223,15 +226,18 @@ document.addEventListener('input',e=>{if(e.target.id==='purl')$('#relay').hidden
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='purl'&&!e.isComposing){e.preventDefault();$('[data-do=url]').click()}});
 async function nextPhoto(){const f=queue.shift();if(!f){sheet.close();draw();return}try{const r=await shrink(f);editItem({...blank(),...r,guess:true},true)}catch{toast('読み込めない写真がありました。JPEGかPNGで試してください');nextPhoto()}}
 // 使えなくなった服を提案から外す
-function dropFromPlan(id){if(pinned(id)){trip.pins=trip.pins.filter(x=>x!==id);if(!trip.plan)saveTrip()}if(!trip.plan)return;trip.plan=trip.plan.map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v===id?null:v])));trip.days.forEach(d=>{for(const k in d.locks||{})if(d.locks[k]===id)delete d.locks[k]});saveTrip()}
+function dropFromPlan(id){trip.pins=trip.pins.filter(x=>x!==id);trip.days.forEach(d=>{for(const k in d.locks||{})if(d.locks[k]===id)delete d.locks[k]});if(trip.plan)trip.plan=trip.plan.map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v===id?null:v])));saveTrip()}
 
 function slotSheet(i,k){const t=byId(trip.plan[i][k]),L=((trip.days[i]||{}).locks||{})[k],alts=E.alternatives(items,trip,trip.plan,i,k);
  open(`<div class="in"><h2>${i+1}日目の${E.CATS[k]}</h2>${t?`<div class="row mt"><div style="width:110px">${pic(t)}</div><div><b>${esc(t.name)}</b><p class="sub">${C[t.color].name}、暖かさ${t.warmth}、${t.weight>0?'':'約'}${E.weightOf(t)}g</p></div></div><div class="row mt"><button data-do="lock" data-day="${i}" data-k="${k}">${L===t.id?'固定を外す':'この服で固定'}</button>${k==='outer'?`<button data-swap="" data-day="${i}" data-k="${k}">羽織りなしにする</button>`:''}</div>`:''}
  <h2 class="mt">差し替える</h2><p class="sub">おすすめ順です。ほかの日は変わりません。</p><div class="grid">${alts.map(a=>`<button class="slot" data-swap="${esc(a.id)}" data-day="${i}" data-k="${k}">${pic(a)}<span class="n">${esc(a.name)}</span></button>`).join('')||'<p>ほかに使える服がありません。</p>'}</div>
  ${k==='top'||k==='bottom'?(items.some(a=>a.cat==='one'&&a.status==='ok')?`<button class="txt" data-slot="one" data-day="${i}">ワンピースに替える</button>`:''):k==='one'?`<button class="txt" data-slot="top" data-day="${i}">上下の服に替える</button>`:''}<div class="foot"><button class="pri" data-do="close">閉じる</button></div></div>`)}
-// 必ず詰める服を選ぶ。選んだ服は別の案にしても荷物に残る
+// 必ず詰める服と、必ず着ていく服を選ぶ。選んだ服は別の案にしても変わらない
 function pinSheet(){const ok=items.filter(i=>i.status==='ok');
- open(`<form class="in" id="pinform"><h2>必ず詰める服</h2><p>選んだ服は荷物に入れ、残りの服を自動で組み合わせます。</p>${Object.entries(E.CATS).map(([k,v])=>{const L=ok.filter(i=>i.cat===k).sort((a,b)=>a.name.localeCompare(b.name,'ja'));return L.length?`<fieldset><legend>${v}</legend><div class="grid">${L.map(i=>`<label class="slot pinc"><input type="checkbox" name="pin" value="${esc(i.id)}" ${pinned(i.id)?'checked':''}>${pic(i)}<span class="n">${esc(i.name)}</span></label>`).join('')}</div></fieldset>`:''}).join('')||'<p class="mt">使える服がありません。</p>'}<div class="foot"><button type="button" data-do="close">閉じる</button><button class="pri" ${ok.length?'':'disabled'}>この内容で提案</button></div></form>`)}
+ open(`<form class="in" id="pinform"><h2>固定する服</h2><p>「詰める」は荷物に入れる服、「着ていく」は1日目に着る服です。残りは自動で組み合わせます。</p>${Object.entries(E.CATS).map(([k,v])=>{const L=ok.filter(i=>i.cat===k).sort((a,b)=>a.name.localeCompare(b.name,'ja'));return L.length?`<fieldset><legend>${v}</legend><div class="grid">${L.map(i=>{const f=worn1(i.id)?'wear':pinned(i.id)?'pack':'';return`<div class="slot pinc ${f?'lock':''}">${pic(i)}<span class="n">${esc(i.name)}</span><select data-fix="${esc(i.id)}" aria-label="${esc(i.name)}の固定">${[['','自動'],['pack','詰める'],['wear','着ていく']].map(([a,b])=>`<option value="${a}" ${f===a?'selected':''}>${b}</option>`).join('')}</select></div>`}).join('')}</div></fieldset>`:''}).join('')||'<p class="mt">使える服がありません。</p>'}<div class="foot" style="flex-wrap:wrap"><p id="fixmsg" class="sub" role="status" style="flex-basis:100%"></p><button type="button" data-do="close">閉じる</button><button class="pri" ${ok.length?'':'disabled'}>この内容で提案</button></div></form>`)}
+function fixChange(t){const it=byId(t.dataset.fix),off=[];
+ if(t.value==='wear'&&it)document.querySelectorAll('[data-fix]').forEach(o=>{const x=byId(o.dataset.fix);if(o!==t&&o.value==='wear'&&x&&clash(x.cat,it.cat)){o.value='';o.parentNode.classList.remove('lock');off.push(x.name)}});
+ t.parentNode.classList.toggle('lock',!!t.value);$('#fixmsg').textContent=off.length?`着ていく服が重なるため、「${off.join('」「')}」を自動に戻しました。`:''}
 function dayObj(i){while(trip.days.length<=i)trip.days.push({scene:'walk',rain:false,locks:{}});const d=trip.days[i];d.locks=d.locks||{};return d}
 
 const SAMPLE=[['白Tシャツ','top','white',2],['ボーダーカットソー','top','navy',3,['walk','relax']],['グレーのスウェット','top','gray',4,['walk','relax','active']],['ネイビーニット','top','navy',4,['walk','neat']],['白シャツ','top','white',3,['walk','neat']],['赤いニット','top','red',4,['walk','neat']],['黒の長袖T','top','black',3],['速乾Tシャツ','top','blue',1,['active'],['nowrinkle']],['ジーンズ','bottom','denim',3,['walk','relax']],['黒スラックス','bottom','black',3,['walk','neat'],['nowrinkle']],['ベージュチノ','bottom','beige',3,['walk','neat','relax']],['ストレッチパンツ','bottom','gray',2,['active','relax','walk'],['nowrinkle']],['紺のワンピース','one','navy',3,['walk','neat'],['nowrinkle']],['カーディガン','outer','beige',2,['walk','neat','relax']],['マウンテンパーカー','outer','khaki',3,['walk','active'],['rain','nowrinkle']],['ウールコート','outer','gray',5,['walk','neat'],['bulky']],['薄手ダウン','outer','black',4,[],['nowrinkle']],['白スニーカー','shoes','white',2,['walk','active','relax']],['革靴','shoes','brown',3,['walk','neat']],['防水ブーツ','shoes','black',3,[],['rain']]];
@@ -250,6 +256,7 @@ const replaceAll=()=>{const ids=new Set(items.map(i=>i.id));
  known=new Map(items.map(i=>[i.id,i]));trip.updatedAt=after(trip);sync.mark('_trip');
  return store.write((a,k)=>{a.clear();items.forEach(i=>a.put(i));k.put(trip,'trip');k.put(host.meta,'sync')})};
 
+function fixed(b){saveTrip();const y=view.scrollTop;draw();view.scrollTop=y;document.querySelector(`.pin[data-id="${CSS.escape(b.dataset.id)}"]`)?.focus()}
 const act={
  async login(){try{await fb.signIn()}catch(e){if(!/popup-closed|cancelled-popup/.test(e?.code||''))toast(e?.code==='auth/unauthorized-domain'?'Firebaseの承認済みドメインに、このページの追加が必要です':'ログインできませんでした')}},
  async logout(){await fb.signOut();toast('ログアウトしました。この端末の服は残っています')},
@@ -261,9 +268,10 @@ const act={
  clearSample(){const old=items,ot=structuredClone(trip);items=items.filter(i=>!i.sample);old.filter(i=>i.sample).forEach(i=>dropFromPlan(i.id));if(!items.length)trip.plan=null;replaceAll();draw(true);toast('サンプルの服を消しました',()=>{items=old;trip=ot;replaceAll()})},
  go(){if(!items.some(i=>i.status==='ok'))return toast('使える服がありません');repropose(!!trip.plan);draw()},
  pins:pinSheet,
- pin(b){const id=b.dataset.id;trip.pins=pinned(id)?trip.pins.filter(x=>x!==id):[...trip.pins,id];saveTrip();const y=view.scrollTop;draw();view.scrollTop=y;document.querySelector(`[data-do=pin][data-id="${CSS.escape(id)}"]`)?.focus()},
+ pin(b){const id=b.dataset.id;trip.pins=pinned(id)?trip.pins.filter(x=>x!==id):[...trip.pins,id];fixed(b)},
+ wearFix(b){const it=byId(b.dataset.id);if(worn1(it.id)){const L=wearLocks();for(const k in L)if(L[k]===it.id)delete L[k]}else wear(it);fixed(b)},
  unlock(){trip.days.forEach(d=>d.locks={});saveTrip();draw()},
- lock(b){const i=+b.dataset.day,k=b.dataset.k,d=dayObj(i),id=trip.plan[i][k];if(d.locks[k]===id)delete d.locks[k];else d.locks[k]=id;saveTrip();sheet.close();draw()},
+ lock(b){const i=+b.dataset.day,k=b.dataset.k,d=dayObj(i),id=trip.plan[i][k];if(d.locks[k]===id)delete d.locks[k];else if(i)d.locks[k]=id;else wear(byId(id));saveTrip();sheet.close();draw()},
  delItem(){const it=byId(form.id),ot=structuredClone(trip);if(!it){sheet.close();return}items=items.filter(i=>i!==it);dropFromPlan(it.id);removeItem(it);sheet.close();draw();toast(`「${it.name}」を削除しました`,()=>{items.push(it);trip=ot;saveItem(it);saveTrip()})},
  delEx(b){const old=trip.extras;trip.extras=old.filter(x=>x.id!==b.dataset.id);saveTrip();draw();toast('持ち物を削除しました',()=>{trip.extras=old;saveTrip()})},
  undo(){if(undo)undo();undo=null;$('#toast').hidden=true;draw()},
@@ -274,7 +282,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.tab){tab=d.tab;draw(true)}
  else if(d.slot)slotSheet(+d.day,d.slot);
  else if(d.item)editItem(byId(d.item),false);
- else if(d.swap!==undefined){const i=+d.day,k=d.k,o=dayObj(i);trip.plan[i]=E.swap(trip.plan[i],k,d.swap||null);for(const s in o.locks)if(trip.plan[i][s]!==o.locks[s])delete o.locks[s];if(d.swap)o.locks[k]=d.swap;saveTrip();sheet.close();draw();if(d.swap)toast('差し替えて固定しました')}
+ else if(d.swap!==undefined){const i=+d.day,k=d.k,o=dayObj(i);trip.plan[i]=E.swap(trip.plan[i],k,d.swap||null);for(const s in o.locks)if(trip.plan[i][s]!==o.locks[s])delete o.locks[s];if(d.swap){if(i)o.locks[k]=d.swap;else wear(byId(d.swap))}saveTrip();sheet.close();draw();if(d.swap)toast('差し替えて固定しました')}
  else if(d.do)act[d.do](b)});
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='photos'){const f=[...t.files];t.value='';if(!f.length)return;if(form&&sheet.open){try{const r=await shrink(f[0]);form.photo=r.photo;$('#fp').innerHTML=pic(form)}catch{toast('この写真は読み込めません。JPEGかPNGで試してください')}}else{queue=f;nextPhoto()}}
@@ -286,6 +294,7 @@ document.addEventListener('change',async e=>{const t=e.target;
  else if(t.name==='fcol'){filt.color=t.value;$('#grid').innerHTML=gridHtml()}
  else if(t.name==='ftag'){filt.tags=t.checked?[...filt.tags,t.value]:filt.tags.filter(x=>x!==t.value);$('#grid').innerHTML=gridHtml()}
  else if(t.name==='fall'){filt.all=t.checked;$('#grid').innerHTML=gridHtml()}
+ else if(t.dataset.fix)fixChange(t);
  else if(t.dataset.check){trip.checks[t.dataset.check]=t.checked;t.closest('.pk').classList.toggle('done',t.checked);saveTrip()}
  else if(t.dataset.g){const x=trip.extras.find(x=>x.id===t.dataset.g);x.g=Math.min(20000,Math.max(0,+t.value||0));t.value=x.g;$('#wb').innerHTML=weightBox(total());saveTrip()}
  else if(form&&(t.name==='cat'||t.name==='color')&&t.closest('#itemform')){form[t.name]=t.value;if(!form.photo)$('#fp').innerHTML=pic(form)}});
@@ -293,7 +302,7 @@ document.addEventListener('input',e=>{if(e.target.id==='wxin'&&e.target.value.tr
  if(e.target.id==='q'){filt.q=e.target.value;$('#grid').innerHTML=gridHtml()}});
 document.addEventListener('submit',e=>{e.preventDefault();
  if(e.target.id==='tripform'){const v=id=>+$('#'+id).value,days=readDays(),a=Math.max(v('th'),v('tl')),b=Math.min(v('th'),v('tl'));Object.assign(trip,{city:$('#tc').value,wx:wx&&wx.city===$('#tc').value?wx:null,start:$('#t0').value,nights:v('tn'),hi:a,lo:b,laundry:v('tw'),limit:v('tm'),bag:Math.round(v('tb')*1000),days});repropose();sheet.close();draw(true)}
- else if(e.target.id==='pinform'){trip.pins=new FormData(e.target).getAll('pin').filter(byId);repropose();sheet.close();draw(true);toast(trip.pins.length?`${trip.pins.length}着を固定して提案しました`:'固定なしで提案しました')}
+ else if(e.target.id==='pinform'){const v=[...e.target.querySelectorAll('[data-fix]')].filter(x=>byId(x.dataset.fix)),of=k=>v.filter(x=>x.value===k).map(x=>x.dataset.fix);dayObj(0).locks={};trip.pins=of('pack');of('wear').forEach(id=>wear(byId(id)));repropose();sheet.close();draw(true);const n=pinCount();toast(n?`${n}着を固定して提案しました`:'固定なしで提案しました')}
  else if(e.target.id==='exform'){trip.extras.push({id:uid(),name:$('#exn').value.trim()||'持ち物',g:Math.max(0,+$('#exg').value||0),per:''});saveTrip();draw()}
  else if(e.target.id==='itemform'){const f=new FormData(e.target),miss=[['cat','種類'],['color','色'],['warmth','暖かさ']].filter(([k])=>!f.get(k)).map(x=>x[1]);if(miss.length){$('#err').textContent=miss.join('と')+'を選んでください';return}
   const{isNew,fresh,guess,...base}=form,cat=f.get('cat'),color=f.get('color');
